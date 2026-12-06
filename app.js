@@ -72,7 +72,7 @@ function showHome() {
     const i = groupsBox.children.length;
     const row = h('div', { className: 'grow-row' },
       h('input', { className: 'emoji-in', value: g.emoji || EMOJIS[i % EMOJIS.length], maxLength: 8, 'aria-label': 'Emoji' }),
-      h('input', { placeholder: 'Nom du groupe (ex. Sullivan & Mafalda)', value: g.name || '', maxLength: 60 }),
+      h('input', { placeholder: 'Nom du groupe (ex. Les cousins)', value: g.name || '', maxLength: 60 }),
       h('input', { type: 'color', value: g.color || PALETTE[i % PALETTE.length], 'aria-label': 'Couleur' }),
       h('button', { type: 'button', className: 'x', 'aria-label': 'Retirer', onclick: () => row.remove() }, '×'));
     groupsBox.append(row);

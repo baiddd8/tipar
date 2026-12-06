@@ -14,7 +14,7 @@ Web app légère pour répartir les courses et les tâches d'un événement entr
 
 ## 0. À préparer de ton côté (avant que Claude code)
 
-- [x] **Supabase** : projet créé (`tpbvskgqlcdahylakhim`)
+- [x] **Supabase** : projet créé
 - [ ] Authentication → Providers → activer **Anonymous sign-ins**
 - [x] Project URL et clé publishable → dans `config.js`. **Ne jamais committer la clé `secret` / `service_role`.**
 - [ ] SQL Editor : migration `supabase/migrations/20261206150000_init.sql` (appliquée par l’intégration GitHub, ou à coller dans SQL Editor) (tables, RLS, RPC, Realtime)
@@ -25,9 +25,9 @@ Web app légère pour répartir les courses et les tâches d'un événement entr
 
 1. **Créer un événement** (ex. « Noël 2026 »). L'app génère un lien d'invitation, et un mot de passe si on coche l'option.
 2. **Créer les groupes**, chacun avec un nom, un emoji et une couleur. Exemple :
-   - 💗 rose : Jiachuan & Steve
-   - 🎅 : Sullivan & Mafalda
-   - ⭐ : José
+   - 💗 rose : Groupe A
+   - 🎅 : Groupe B
+   - ⭐ : Groupe C
 3. **Ajouter des articles** (glace, champagne, marrons…). Tout le monde peut en ajouter. Au départ, ils sont dans la réserve **« À prendre »** et n'appartiennent à personne.
 4. **Prendre un article** : on le glisse dans son groupe sur ordinateur, ou on touche l'emoji de son groupe sur téléphone. L'emoji s'affiche alors à côté de l'article.
 5. **Cocher** un article quand il est acheté ou fait. Une barre d'avancement montre où en est chaque groupe.
