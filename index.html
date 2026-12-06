@@ -32,7 +32,10 @@ input[type=color]{padding:2px;width:44px;height:44px}
 .grow{flex:1 1 180px}
 .stack{display:grid;gap:12px}
 .grow-row{display:grid;grid-template-columns:64px minmax(0,1fr) 44px 44px;gap:8px;align-items:center}
-.emoji-in{text-align:center;font-size:22px;padding:6px}
+.emoji-btn{font-size:24px;width:56px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.emoji-pop{z-index:60;width:min(320px,92vw);padding:8px}
+.egrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
+.emoji-pop .egrid button{font-size:22px;padding:4px 0;justify-content:center;min-height:38px}
 .x{background:none;border:0;color:var(--mute);font-size:22px;cursor:pointer;min-width:36px;min-height:44px}
 .x:hover{color:var(--brand)}
 .legend{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}

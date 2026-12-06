@@ -25,6 +25,33 @@ const store = {
 };
 const PALETTE = ['#e8508f', '#2f80ed', '#f2a33a', '#27ae60', '#9b51e0', '#eb5757', '#00a3a3'];
 const EMOJIS = ['💗', '🎅', '⭐', '🦌', '🎄', '❄️', '🍪', '🎁', '🐱', '🌸', '🍷', '🧀'];
+const EMOJI_LIST = ['💗','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🌸','🌻','🌈','⭐','🌟','✨','🔥','❄️','☃️','🎄','🎅','🤶','🦌','🎁','🔔',
+  '🍪','🍰','🧁','🍫','🍷','🥂','🍾','🧀','🥖','🍕','🍣','🥟','🐱','🐶','🐻','🐼','🦊','🐰','🐸','🐧','🦄','🐝','🐙','🦋',
+  '😀','😎','🤓','🥳','😈','👻','🤖','👑','⚽','🎸','🎮','🚲','🏊','🎨','🌍','🏠'];
+
+// Champ emoji : un bouton qui ouvre une grille ; « Autre » pour taper n'importe quel emoji au clavier.
+let epop = null;
+function closeEmojiPop() { if (epop) { epop.remove(); epop = null; } }
+function emojiField(value) {
+  const hidden = h('input', { type: 'hidden', value });
+  const btn = h('button', { type: 'button', className: 'emoji-btn', 'aria-label': 'Choisir un emoji' }, value);
+  const set = v => { hidden.value = v; btn.textContent = v; };
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (epop) return closeEmojiPop();
+    const other = h('input', { placeholder: 'Autre : clavier 😀', maxLength: 8, style: { width: '100%', marginTop: '6px' } });
+    other.addEventListener('input', () => { const v = other.value.trim(); if (v) set(v); });
+    other.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); closeEmojiPop(); } });
+    epop = h('div', { className: 'menu emoji-pop' },
+      h('div', { className: 'egrid' }, EMOJI_LIST.map(em => h('button', { type: 'button', onclick: () => { set(em); closeEmojiPop(); } }, em))),
+      other);
+    document.body.append(epop);
+    const r = btn.getBoundingClientRect(), w = epop.offsetWidth, hh = epop.offsetHeight;
+    epop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    epop.style.top = (r.bottom + hh + 8 > innerHeight ? Math.max(8, r.top - hh - 6) : r.bottom + 6) + 'px';
+  });
+  return h('span', { className: 'emoji-wrap' }, hidden, btn);
+}
 function genPassword() {
   const a = 'abcdefghjkmnpqrstuvwxyz23456789'; const b = new Uint32Array(8); crypto.getRandomValues(b);
   return Array.from(b, n => a[n % a.length]).join('').replace(/^(.{4})/, '$1-');
@@ -71,7 +98,7 @@ function showHome() {
   const addGroupRow = (g = {}) => {
     const i = groupsBox.children.length;
     const row = h('div', { className: 'grow-row' },
-      h('input', { className: 'emoji-in', value: g.emoji || EMOJIS[i % EMOJIS.length], maxLength: 8, 'aria-label': 'Emoji' }),
+      emojiField(g.emoji || EMOJIS[i % EMOJIS.length]),
       h('input', { placeholder: 'Nom du groupe (ex. Les cousins)', value: g.name || '', maxLength: 60 }),
       h('input', { type: 'color', value: g.color || PALETTE[i % PALETTE.length], 'aria-label': 'Couleur' }),
       h('button', { type: 'button', className: 'x', 'aria-label': 'Retirer', onclick: () => row.remove() }, '×'));
@@ -250,8 +277,11 @@ function itemCard(i, gById) {
 
 // ───────── menus ─────────
 let menu = null;
-function closeMenu() { if (menu) { menu.remove(); menu = null; } }
-document.addEventListener('click', e => { if (menu && !menu.contains(e.target) && !e.target.closest('.who')) closeMenu(); });
+function closeMenu() { closeEmojiPop(); if (menu) { menu.remove(); menu = null; } }
+document.addEventListener('click', e => {
+  if (epop && !epop.contains(e.target)) closeEmojiPop();
+  if (menu && !menu.contains(e.target) && !e.target.closest('.who, .emoji-pop')) closeMenu();
+});
 function placeMenu(anchor, el) {
   closeMenu(); menu = el; document.body.append(el);
   const r = anchor.getBoundingClientRect(); const w = el.offsetWidth, hgt = el.offsetHeight;
@@ -268,13 +298,13 @@ function openPicker(anchor, item) {
 function openAddGroup(e) {
   e.stopPropagation();
   const i = S.groups.length;
-  const em = h('input', { className: 'emoji-in', value: EMOJIS[i % EMOJIS.length], maxLength: 8, style: { width: '56px' } });
+  const emF = emojiField(EMOJIS[i % EMOJIS.length]); const em = emF.querySelector('input');
   const nm = h('input', { placeholder: 'Nom du groupe', maxLength: 60, className: 'grow' });
   const co = h('input', { type: 'color', value: PALETTE[i % PALETTE.length] });
   placeMenu(e.currentTarget, h('form', { className: 'menu stack', style: { padding: '12px', width: 'min(340px,92vw)' }, onsubmit: ev => {
     ev.preventDefault(); if (!nm.value.trim()) return;
     addGroup({ emoji: em.value.trim() || '⭐', name: nm.value.trim(), color: co.value }); closeMenu();
-  } }, h('div', { className: 'row' }, em, nm, co), h('button', { className: 'btn' }, 'Ajouter le groupe')));
+  } }, h('div', { className: 'row' }, emF, nm, co), h('button', { className: 'btn' }, 'Ajouter le groupe')));
   nm.focus();
 }
 
