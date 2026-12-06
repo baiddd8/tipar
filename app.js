@@ -163,7 +163,7 @@ async function showEvent(slug) {
     sb.from('items').select('*').eq('event_id', ev.id).order('created_at'),
   ]);
   if (g.error) throw g.error; if (it.error) throw it.error;
-  S = { ev, slug, groups: g.data, items: it.data }; addFormEl = null; subAdd = null; editing = null;
+  S = { ev, slug, groups: g.data, items: it.data }; addFormEl = null; subAdd = null; editing = null; groupAdd = null;
   hTitle.textContent = ev.title; shareBtn.hidden = false;
   subscribe();
   renderEvent();
@@ -214,13 +214,14 @@ async function patchItem(id, patch) {
     if (parent && parent.done !== allDone) patchItem(parent.id, { done: allDone });
   }
 }
-async function addItems(rows, parentId = null) {
-  const { data, error } = await sb.from('items').insert(rows.map(r => ({ event_id: S.ev.id, name: r.name, qty: r.qty, ...(parentId ? { parent_id: parentId } : {}) }))).select();
+async function addItems(rows, parentId = null, groupId = null) {
+  const { data, error } = await sb.from('items').insert(rows.map(r => ({ event_id: S.ev.id, name: r.name, qty: r.qty,
+    ...(parentId ? { parent_id: parentId } : {}), ...(groupId ? { group_id: groupId } : {}) }))).select();
   if (error) return alert(errText(error));
   for (const d of data) if (!S.items.some(x => x.id === d.id)) S.items.push(d);
   renderEvent();
   // sous-articles : une fois les parents créés (même ordre que l'insertion)
-  for (let k = 0; k < rows.length; k++) if (rows[k].children && rows[k].children.length && data[k]) await addItems(rows[k].children, data[k].id);
+  for (let k = 0; k < rows.length; k++) if (rows[k].children && rows[k].children.length && data[k]) await addItems(rows[k].children, data[k].id, groupId);
 }
 async function deleteItem(id) {
   S.items = S.items.filter(x => x.id !== id && x.parent_id !== id); renderEvent();
@@ -319,7 +320,7 @@ function renderEvent() {
       h('h3', {}, g ? h('span', { className: 'e' }, g.emoji) : null, g ? g.name : 'À prendre',
         h('span', { className: 'note', style: { marginLeft: 'auto', fontFamily: 'Inter' } }, g ? `${done}/${list.length}` : String(list.length))),
       g ? h('div', { className: 'bar' }, h('i', { style: { width: (list.length ? done / list.length * 100 : 0) + '%' } })) : null,
-      g ? null : addForm(),
+      g ? groupAddEl(g) : addForm(),
       extra.length ? h('div', { className: 'subs', style: { margin: '0 0 8px' } }, extra.map(c => subCard(c, gById, byId[c.parent_id].name))) : null,
       list.length ? list.map(i => itemCard(i, gById)) : extra.length ? null : h('p', { className: 'empty' }, g ? 'Glissez un article ici (poignée ⠿) ou touchez son ＋.' : (S.items.length ? 'Tout est pris 🎉' : 'Rien pour l\'instant : ajoutez le premier article.')));
     if (g) zone.style.setProperty('--c', g.color);
@@ -349,6 +350,24 @@ function parseLines(text) {
     out.push(...split(body));
   }
   return out;
+}
+// Ajout direct dans la colonne d'un groupe (quand on sait déjà qui apporte quoi)
+let groupAdd = null; // { gid, el }
+function groupAddEl(g) {
+  if (groupAdd && groupAdd.gid === g.id) return groupAdd.el;
+  return h('button', { type: 'button', className: 'linkish', style: { margin: '0 0 6px' }, onclick: () => openGroupAdd(g) }, '＋ Ajouter pour ' + g.emoji);
+}
+function openGroupAdd(g) {
+  const n = h('input', { placeholder: 'Article (ou liste)', maxLength: 400, enterKeyHint: 'enter' });
+  const q = h('input', { placeholder: 'Qté', maxLength: 40 });
+  const el = h('form', { className: 'add-row', onsubmit: e => {
+    e.preventDefault(); const rows = parseLines(n.value); if (!rows.length) return;
+    const qv = q.value.trim(); if (qv && rows.length === 1) rows[0].qty = qv;
+    addItems(rows, null, g.id); n.value = ''; q.value = ''; n.focus();
+  } }, n, q, h('button', { className: 'btn', 'aria-label': 'Ajouter' }, '+'),
+    h('button', { type: 'button', className: 'x', 'aria-label': 'Fermer', onclick: () => { groupAdd = null; renderEvent(); } }, '×'));
+  groupAdd = { gid: g.id, el }; renderEvent(); n.focus();
+  setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
 }
 let addFormEl = null; // gardé d'un rendu à l'autre pour ne pas perdre ce qu'on tape quand la liste bouge
 function addForm() {
