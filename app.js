@@ -163,7 +163,7 @@ async function showEvent(slug) {
     sb.from('items').select('*').eq('event_id', ev.id).order('created_at'),
   ]);
   if (g.error) throw g.error; if (it.error) throw it.error;
-  S = { ev, slug, groups: g.data, items: it.data };
+  S = { ev, slug, groups: g.data, items: it.data }; addFormEl = null;
   hTitle.textContent = ev.title; shareBtn.hidden = false;
   subscribe();
   renderEvent();
@@ -208,10 +208,11 @@ async function patchItem(id, patch) {
   const { error } = await sb.from('items').update(patch).eq('id', id);
   if (error) alert(errText(error));
 }
-async function addItem(name, qty) {
-  const { data, error } = await sb.from('items').insert({ event_id: S.ev.id, name, qty: qty || null }).select().single();
+async function addItems(rows) {
+  const { data, error } = await sb.from('items').insert(rows.map(r => ({ event_id: S.ev.id, name: r.name, qty: r.qty }))).select();
   if (error) return alert(errText(error));
-  if (!S.items.some(x => x.id === data.id)) { S.items.push(data); renderEvent(); }
+  for (const d of data) if (!S.items.some(x => x.id === d.id)) S.items.push(d);
+  renderEvent();
 }
 async function deleteItem(id) {
   S.items = S.items.filter(x => x.id !== id); renderEvent();
@@ -254,13 +255,29 @@ function renderEvent() {
   app.replaceChildren(legend, h('div', { className: 'board' }, col(null), S.groups.map(col)));
 }
 
+// Une ligne = un article. Accepte les listes collées (puces, numéros, cases à cocher) et « x2 » en fin de ligne.
+function parseLines(text) {
+  return text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•·–—]|\d+[.)]|\[[ xX]?\]|[☐☑✅✔️]+)\s*/u, '').trim()).filter(Boolean).map(l => {
+    const m = l.match(/^(.*?)\s*[x×]\s*(\d+)$/i);
+    return m && m[1] ? { name: m[1].slice(0, 120), qty: 'x' + m[2] } : { name: l.slice(0, 120), qty: null };
+  });
+}
+let addFormEl = null; // gardé d'un rendu à l'autre pour ne pas perdre ce qu'on tape quand la liste bouge
 function addForm() {
-  const n = h('input', { placeholder: 'Ajouter (ex. champagne)', maxLength: 120, className: 'grow' });
-  const q = h('input', { placeholder: 'Qté', maxLength: 40, style: { width: '76px' } });
-  return h('form', { className: 'row', style: { marginBottom: '10px' }, onsubmit: e => {
-    e.preventDefault(); const v = n.value.trim(); if (!v) return;
-    addItem(v, q.value.trim()); n.value = ''; q.value = ''; n.focus();
-  } }, n, q, h('button', { className: 'btn', style: { padding: '10px 14px' } }, '+'));
+  if (addFormEl) return addFormEl;
+  const n = h('textarea', { placeholder: 'Ajouter (ex. champagne)\nou coller une liste, une ligne par article', rows: 1, className: 'grow add-ta' });
+  const grow = () => { n.style.height = 'auto'; n.style.height = Math.min(n.scrollHeight, 220) + 'px'; };
+  const submit = () => {
+    const rows = parseLines(n.value); if (!rows.length) return;
+    addItems(rows); n.value = ''; grow(); n.focus();
+  };
+  n.addEventListener('input', grow);
+  n.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/\n/.test(n.value)) { e.preventDefault(); submit(); } });
+  const count = h('span', { className: 'note' });
+  n.addEventListener('input', () => { const k = parseLines(n.value).length; count.textContent = k > 1 ? k + ' articles' : ''; });
+  addFormEl = h('form', { className: 'row', style: { marginBottom: '10px', alignItems: 'flex-start' }, onsubmit: e => { e.preventDefault(); submit(); } },
+    n, h('button', { className: 'btn', style: { padding: '10px 14px' } }, '+'), count);
+  return addFormEl;
 }
 
 function itemCard(i, gById) {
