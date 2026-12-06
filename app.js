@@ -1,0 +1,294 @@
+// Tipar — page unique, JavaScript pur. Données : Supabase (RLS + Realtime).
+(() => {
+const { SUPABASE_URL, SUPABASE_KEY } = window.TIPAR_CONFIG;
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const app = document.getElementById('app');
+const hTitle = document.getElementById('hTitle');
+const shareBtn = document.getElementById('shareBtn');
+
+// ───────── utilitaires ─────────
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k in el && k !== 'list') el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('tipar:' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('tipar:' + k, JSON.stringify(v)); } catch {} },
+};
+const PALETTE = ['#e8508f', '#2f80ed', '#f2a33a', '#27ae60', '#9b51e0', '#eb5757', '#00a3a3'];
+const EMOJIS = ['💗', '🎅', '⭐', '🦌', '🎄', '❄️', '🍪', '🎁', '🐱', '🌸', '🍷', '🧀'];
+function genPassword() {
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789'; const b = new Uint32Array(8); crypto.getRandomValues(b);
+  return Array.from(b, n => a[n % a.length]).join('').replace(/^(.{4})/, '$1-');
+}
+const linkFor = slug => location.origin + location.pathname + '#/e/' + slug;
+function errText(e) {
+  const m = (e && (e.message || e.error_description)) || String(e);
+  if (m.includes('bad_password')) return 'Mot de passe incorrect.';
+  if (m.includes('not_found')) return 'Ce lien ne correspond à aucun événement.';
+  if (m.toLowerCase().includes('anonymous')) return "Connexion anonyme désactivée dans Supabase (Authentication → Providers).";
+  return 'Erreur : ' + m;
+}
+
+async function ensureSession() {
+  const { data } = await sb.auth.getSession();
+  if (data.session) return;
+  const { error } = await sb.auth.signInAnonymously();
+  if (error) throw error;
+}
+
+// ───────── routage ─────────
+let channel = null;
+async function route() {
+  closeMenu();
+  if (channel) { sb.removeChannel(channel); channel = null; }
+  shareBtn.hidden = true; hTitle.textContent = '';
+  const m = location.hash.match(/^#\/e\/([A-Za-z0-9_-]{10,})/);
+  try {
+    await ensureSession();
+    if (m) await showEvent(m[1]); else showHome();
+  } catch (e) {
+    app.replaceChildren(h('p', { className: 'err', style: { marginTop: '24px' } }, errText(e)));
+  }
+}
+window.addEventListener('hashchange', route);
+
+// ───────── accueil : créer un événement ─────────
+function showHome() {
+  const groupsBox = h('div', { className: 'stack' });
+  const addGroupRow = (g = {}) => {
+    const i = groupsBox.children.length;
+    const row = h('div', { className: 'grow-row' },
+      h('input', { className: 'emoji-in', value: g.emoji || EMOJIS[i % EMOJIS.length], maxLength: 8, 'aria-label': 'Emoji' }),
+      h('input', { placeholder: 'Nom du groupe (ex. Sullivan & Mafalda)', value: g.name || '', maxLength: 60 }),
+      h('input', { type: 'color', value: g.color || PALETTE[i % PALETTE.length], 'aria-label': 'Couleur' }),
+      h('button', { type: 'button', className: 'x', 'aria-label': 'Retirer', onclick: () => row.remove() }, '×'));
+    groupsBox.append(row);
+  };
+  addGroupRow(); addGroupRow(); addGroupRow();
+
+  const title = h('input', { placeholder: 'Ex. Noël 2026', required: true, maxLength: 120, className: 'grow' });
+  const pwOn = h('input', { type: 'checkbox', id: 'pwOn' });
+  const msg = h('p', { className: 'err', hidden: true });
+  const submit = h('button', { className: 'btn', type: 'submit' }, "Créer l'événement");
+
+  const form = h('form', { className: 'panel stack', onsubmit: async e => {
+    e.preventDefault(); msg.hidden = true; submit.disabled = true;
+    const groups = [...groupsBox.children].map(r => {
+      const [em, nm, co] = r.querySelectorAll('input');
+      return { emoji: em.value.trim() || '⭐', name: nm.value.trim(), color: co.value };
+    }).filter(g => g.name);
+    const password = pwOn.checked ? genPassword() : null;
+    const { data: slug, error } = await sb.rpc('create_event', { p_title: title.value.trim(), p_password: password, p_groups: groups });
+    submit.disabled = false;
+    if (error) { msg.textContent = errText(error); msg.hidden = false; return; }
+    if (password) store.set('pw:' + slug, password);
+    remember(slug, title.value.trim());
+    store.set('justCreated', { slug, password });
+    location.hash = '#/e/' + slug;
+  } },
+    h('label', { className: 'stack', style: { gap: '6px' } }, h('h2', {}, 'Événement'), title),
+    h('div', { className: 'stack', style: { gap: '8px' } }, h('h2', {}, 'Groupes'), groupsBox,
+      h('button', { type: 'button', className: 'btn ghost', style: { justifySelf: 'start' }, onclick: () => addGroupRow() }, '+ Ajouter un groupe')),
+    h('label', { className: 'row' }, pwOn, 'Protéger avec un mot de passe (généré automatiquement)'),
+    msg, h('div', {}, submit));
+
+  const recent = store.get('recent', []);
+  app.replaceChildren(
+    h('h1', {}, 'Qui prend quoi ?'),
+    h('p', { className: 'lead' }, "Créez un événement, partagez le lien, et chacun glisse dans son groupe ce qu'il apporte. Pas besoin de compte."),
+    form,
+    recent.length ? h('section', { className: 'recent', style: { marginTop: '28px' } }, h('h2', {}, 'Mes événements'),
+      recent.map(r => h('a', { href: '#/e/' + r.slug }, r.title))) : null);
+}
+function remember(slug, title) {
+  const r = store.get('recent', []).filter(x => x.slug !== slug);
+  r.unshift({ slug, title }); store.set('recent', r.slice(0, 20));
+}
+
+// ───────── événement ─────────
+let S = null; // { ev, slug, groups, items }
+
+async function showEvent(slug) {
+  let pw = store.get('pw:' + slug, null);
+  let joined = await sb.rpc('join_event', { p_slug: slug, p_password: pw });
+  if (joined.error && /bad_password/.test(joined.error.message)) {
+    pw = await askPassword(slug);
+    return; // askPassword relance la route
+  }
+  if (joined.error) throw joined.error;
+  const ev = joined.data[0];
+  remember(slug, ev.title);
+  const [g, it] = await Promise.all([
+    sb.from('groups').select('*').eq('event_id', ev.id).order('position'),
+    sb.from('items').select('*').eq('event_id', ev.id).order('created_at'),
+  ]);
+  if (g.error) throw g.error; if (it.error) throw it.error;
+  S = { ev, slug, groups: g.data, items: it.data };
+  hTitle.textContent = ev.title; shareBtn.hidden = false;
+  subscribe();
+  renderEvent();
+  const jc = store.get('justCreated', null);
+  if (jc && jc.slug === slug) { store.set('justCreated', null); openShare(); }
+}
+
+function askPassword(slug) {
+  const inp = h('input', { placeholder: 'Mot de passe', autocomplete: 'off', className: 'grow' });
+  const msg = h('p', { className: 'err', hidden: true });
+  app.replaceChildren(h('h1', {}, 'Mot de passe'),
+    h('p', { className: 'lead' }, 'Cet événement est protégé. Entrez le mot de passe partagé avec le lien.'),
+    h('form', { className: 'panel stack', onsubmit: async e => {
+      e.preventDefault();
+      const { error } = await sb.rpc('join_event', { p_slug: slug, p_password: inp.value.trim() });
+      if (error) { msg.textContent = errText(error); msg.hidden = false; return; }
+      store.set('pw:' + slug, inp.value.trim()); route();
+    } }, h('div', { className: 'row' }, inp, h('button', { className: 'btn' }, 'Entrer')), msg));
+  inp.focus();
+}
+
+function subscribe() {
+  const id = S.ev.id;
+  const apply = (list, p) => {
+    const arr = S[list];
+    if (p.eventType === 'DELETE') { S[list] = arr.filter(x => x.id !== p.old.id); return; }
+    const row = p.new; const i = arr.findIndex(x => x.id === row.id);
+    if (i >= 0) arr[i] = row; else arr.push(row);
+  };
+  channel = sb.channel('ev:' + id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'event_id=eq.' + id }, p => { apply('items', p); renderEvent(); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'groups', filter: 'event_id=eq.' + id }, p => {
+      apply('groups', p); S.groups.sort((a, b) => a.position - b.position); renderEvent();
+    })
+    .subscribe();
+}
+
+// Écritures : mise à jour locale tout de suite, Supabase derrière.
+async function patchItem(id, patch) {
+  const it = S.items.find(x => x.id === id); if (!it) return;
+  Object.assign(it, patch); renderEvent();
+  const { error } = await sb.from('items').update(patch).eq('id', id);
+  if (error) alert(errText(error));
+}
+async function addItem(name, qty) {
+  const { data, error } = await sb.from('items').insert({ event_id: S.ev.id, name, qty: qty || null }).select().single();
+  if (error) return alert(errText(error));
+  if (!S.items.some(x => x.id === data.id)) { S.items.push(data); renderEvent(); }
+}
+async function deleteItem(id) {
+  S.items = S.items.filter(x => x.id !== id); renderEvent();
+  const { error } = await sb.from('items').delete().eq('id', id);
+  if (error) alert(errText(error));
+}
+async function addGroup(g) {
+  const { data, error } = await sb.from('groups').insert({ ...g, event_id: S.ev.id, position: S.groups.length }).select().single();
+  if (error) return alert(errText(error));
+  if (!S.groups.some(x => x.id === data.id)) { S.groups.push(data); renderEvent(); }
+}
+
+let dragId = null;
+function renderEvent() {
+  if (!S) return;
+  const gById = Object.fromEntries(S.groups.map(g => [g.id, g]));
+  const legend = h('div', { className: 'legend' },
+    S.groups.map(g => {
+      const mine = S.items.filter(i => i.group_id === g.id);
+      return h('span', { className: 'chip' }, h('span', { className: 'e' }, g.emoji), h('span', { className: 'n' }, g.name),
+        h('span', { className: 'c' }, `${mine.filter(i => i.done).length}/${mine.length}`));
+    }),
+    h('button', { className: 'chip', style: { cursor: 'pointer' }, onclick: openAddGroup }, '+ Groupe'));
+
+  const col = (g) => {
+    const list = S.items.filter(i => (i.group_id || null) === (g ? g.id : null));
+    const done = list.filter(i => i.done).length;
+    const zone = h('section', { className: 'col', style: { '--c': g ? g.color : '' },
+      ondragover: e => { e.preventDefault(); zone.classList.add('over'); },
+      ondragleave: () => zone.classList.remove('over'),
+      ondrop: e => { e.preventDefault(); zone.classList.remove('over'); if (dragId) patchItem(dragId, { group_id: g ? g.id : null }); dragId = null; } },
+      h('h3', {}, g ? h('span', { className: 'e' }, g.emoji) : null, g ? g.name : 'À prendre',
+        h('span', { className: 'note', style: { marginLeft: 'auto', fontFamily: 'Inter' } }, g ? `${done}/${list.length}` : String(list.length))),
+      g ? h('div', { className: 'bar' }, h('i', { style: { width: (list.length ? done / list.length * 100 : 0) + '%' } })) : null,
+      g ? null : addForm(),
+      list.length ? list.map(i => itemCard(i, gById)) : h('p', { className: 'empty' }, g ? 'Glissez un article ici.' : 'Tout est pris 🎉'));
+    if (g) zone.style.setProperty('--c', g.color);
+    return zone;
+  };
+  app.replaceChildren(legend, h('div', { className: 'board' }, col(null), S.groups.map(col)));
+}
+
+function addForm() {
+  const n = h('input', { placeholder: 'Ajouter (ex. champagne)', maxLength: 120, className: 'grow' });
+  const q = h('input', { placeholder: 'Qté', maxLength: 40, style: { width: '76px' } });
+  return h('form', { className: 'row', style: { marginBottom: '10px' }, onsubmit: e => {
+    e.preventDefault(); const v = n.value.trim(); if (!v) return;
+    addItem(v, q.value.trim()); n.value = ''; q.value = ''; n.focus();
+  } }, n, q, h('button', { className: 'btn', style: { padding: '10px 14px' } }, '+'));
+}
+
+function itemCard(i, gById) {
+  const g = gById[i.group_id];
+  const who = h('button', { className: 'who' + (g ? ' set' : ''), title: 'Qui prend ?', onclick: e => openPicker(e.currentTarget, i) }, g ? g.emoji : '＋');
+  if (g) who.style.setProperty('--c', g.color);
+  return h('div', { className: 'it' + (i.done ? ' done' : ''), draggable: true,
+    ondragstart: () => { dragId = i.id; }, ondragend: () => { dragId = null; } },
+    h('input', { type: 'checkbox', checked: i.done, 'aria-label': 'Fait', onchange: e => patchItem(i.id, { done: e.target.checked }) }),
+    h('div', { className: 'nm' }, i.name, i.qty ? h('span', { className: 'qty' }, ' · ' + i.qty) : null),
+    who,
+    h('button', { className: 'x', 'aria-label': 'Supprimer', onclick: () => { if (confirm('Supprimer « ' + i.name + ' » ?')) deleteItem(i.id); } }, '×'));
+}
+
+// ───────── menus ─────────
+let menu = null;
+function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+document.addEventListener('click', e => { if (menu && !menu.contains(e.target) && !e.target.closest('.who')) closeMenu(); });
+function placeMenu(anchor, el) {
+  closeMenu(); menu = el; document.body.append(el);
+  const r = anchor.getBoundingClientRect(); const w = el.offsetWidth, hgt = el.offsetHeight;
+  el.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  el.style.top = (r.bottom + hgt + 8 > innerHeight ? Math.max(8, r.top - hgt - 6) : r.bottom + 6) + 'px';
+}
+function openPicker(anchor, item) {
+  if (menu) return closeMenu();
+  placeMenu(anchor, h('div', { className: 'menu' },
+    S.groups.map(g => h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: g.id }); } },
+      h('span', { style: { fontSize: '20px' } }, g.emoji), g.name, item.group_id === g.id ? ' ✓' : '')),
+    h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: null }); } }, h('span', { style: { fontSize: '20px' } }, '↩'), 'Remettre dans « À prendre »')));
+}
+function openAddGroup(e) {
+  e.stopPropagation();
+  const i = S.groups.length;
+  const em = h('input', { className: 'emoji-in', value: EMOJIS[i % EMOJIS.length], maxLength: 8, style: { width: '56px' } });
+  const nm = h('input', { placeholder: 'Nom du groupe', maxLength: 60, className: 'grow' });
+  const co = h('input', { type: 'color', value: PALETTE[i % PALETTE.length] });
+  placeMenu(e.currentTarget, h('form', { className: 'menu stack', style: { padding: '12px', width: 'min(340px,92vw)' }, onsubmit: ev => {
+    ev.preventDefault(); if (!nm.value.trim()) return;
+    addGroup({ emoji: em.value.trim() || '⭐', name: nm.value.trim(), color: co.value }); closeMenu();
+  } }, h('div', { className: 'row' }, em, nm, co), h('button', { className: 'btn' }, 'Ajouter le groupe')));
+  nm.focus();
+}
+
+// ───────── partage ─────────
+function openShare() {
+  const url = linkFor(S.slug); const pw = store.get('pw:' + S.slug, null);
+  const text = `${S.ev.title} — qui prend quoi ? ${url}` + (pw ? `\nMot de passe : ${pw}` : '');
+  const copied = h('span', { className: 'note' });
+  placeMenu(shareBtn, h('div', { className: 'menu share', style: { padding: '12px', width: 'min(360px,92vw)' } },
+    h('strong', {}, 'Lien à partager'), h('div', { className: 'code' }, url),
+    pw ? [h('strong', {}, 'Mot de passe'), h('div', { className: 'code' }, pw)] : null,
+    h('div', { className: 'row' },
+      h('button', { className: 'btn', onclick: async () => {
+        if (navigator.share) { try { await navigator.share({ title: S.ev.title, text }); return; } catch {} }
+        try { await navigator.clipboard.writeText(text); copied.textContent = 'Copié !'; } catch { copied.textContent = 'Copiez le texte ci-dessus.'; }
+      } }, navigator.share ? 'Partager…' : 'Copier'), copied)));
+}
+shareBtn.addEventListener('click', e => { e.stopPropagation(); menu ? closeMenu() : openShare(); });
+
+route();
+})();

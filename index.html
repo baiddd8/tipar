@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tipar</title>
+<meta name="description" content="Répartir les courses et les tâches d'un événement entre groupes, avec un simple lien.">
+<meta name="theme-color" content="#d63f7f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140f12);--ink:light-dark(#1f1419,#f6eef2);--mute:light-dark(#76646c,#b39fa8);--line:light-dark(#efe3e8,#2e2228);--soft:light-dark(#fbf4f7,#1d1519);--card:light-dark(#fff,#1a1316);--brand:#d63f7f;--brand2:light-dark(#a82a60,#ff8fbd)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px,env(safe-area-inset-left,0px)) 48px}
+header.top{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 16px) max(4vw,16px) 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:10}
+.logo{font:700 22px Outfit,sans-serif;letter-spacing:-.02em;color:var(--brand);text-decoration:none}
+header .title{font:600 18px Outfit,sans-serif;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h1{font:700 clamp(30px,5vw,46px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:28px 0 8px}
+h2{font:600 18px Outfit,sans-serif;margin:0}
+p.lead{color:var(--mute);margin:0 0 24px;max-width:60ch}
+input,select{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus{outline:2px solid var(--brand);outline-offset:1px}
+input[type=color]{padding:2px;width:44px;height:44px}
+.btn{font:600 15px Inter,sans-serif;padding:10px 16px;min-height:44px;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--brand2);border-color:var(--line)}
+.btn:disabled{opacity:.5}
+.panel{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 180px}
+.stack{display:grid;gap:12px}
+.grow-row{display:grid;grid-template-columns:64px minmax(0,1fr) 44px 44px;gap:8px;align-items:center}
+.emoji-in{text-align:center;font-size:22px;padding:6px}
+.x{background:none;border:0;color:var(--mute);font-size:22px;cursor:pointer;min-width:36px;min-height:44px}
+.x:hover{color:var(--brand)}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.chip .e{font-size:20px}
+.chip .n{font-weight:600}
+.chip .c{color:var(--mute)}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start}
+.col{background:var(--soft);border:1px solid var(--line);border-top:4px solid var(--c,var(--mute));border-radius:14px;padding:12px;min-height:120px}
+.col.over{outline:2px dashed var(--c,var(--brand));outline-offset:2px}
+.col h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;font:600 16px Outfit,sans-serif}
+.col h3 .e{font-size:22px}
+.bar{height:5px;border-radius:3px;background:var(--line);margin:6px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c,var(--brand))}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 10px;margin-bottom:6px;cursor:grab}
+.it.done .nm{text-decoration:line-through;color:var(--mute)}
+.it input[type=checkbox]{width:22px;height:22px;accent-color:var(--brand)}
+.nm{overflow-wrap:anywhere}
+.qty{color:var(--mute);font-size:14px}
+.who{font-size:20px;min-width:44px;min-height:40px;border-radius:10px;border:1px dashed var(--line);background:var(--soft);cursor:pointer}
+.who.set{border-style:solid;border-color:transparent;background:color-mix(in srgb,var(--c) 18%,transparent)}
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:220px}
+.menu button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:10px;border-radius:8px;font:15px Inter;color:var(--ink);cursor:pointer}
+.menu button:hover{background:var(--soft)}
+.empty{color:var(--mute);font-size:14px;padding:8px 2px}
+.share{display:grid;gap:8px}
+.code{font:600 15px ui-monospace,monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+.note{color:var(--mute);font-size:14px}
+.err{background:#ffe3ea;color:#7a0f33;border-radius:10px;padding:10px 12px;font-size:14px}
+.recent a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><a class="logo" href="#/">tipar</a><span class="title" id="hTitle"></span><button class="btn ghost" id="shareBtn" hidden>Partager</button></header>
+<main class="wrap" id="app"><p class="note" style="margin-top:24px">Chargement…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

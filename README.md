@@ -14,10 +14,10 @@ Web app légère pour répartir les courses et les tâches d'un événement entr
 
 ## 0. À préparer de ton côté (avant que Claude code)
 
-- [ ] **Supabase** : créer un projet dédié `tipar` (ou réutiliser l'existant)
+- [x] **Supabase** : projet créé (`tpbvskgqlcdahylakhim`)
 - [ ] Authentication → Providers → activer **Anonymous sign-ins**
-- [ ] Récupérer **Project URL** et **anon public key** (Settings → API) et les coller dans le chat (elles sont publiques, ça ne pose pas de problème). **Ne jamais donner la `service_role` key.**
-- [ ] SQL Editor : exécuter le fichier `supabase/schema.sql` quand il sera écrit (tables, RLS, RPC, Realtime)
+- [x] Project URL et clé publishable → dans `config.js`. **Ne jamais committer la clé `secret` / `service_role`.**
+- [ ] SQL Editor : coller et exécuter `supabase/schema.sql` (tables, RLS, RPC, Realtime)
 - [ ] GitHub : Settings → Pages → Source = branche `main`, dossier `/ (root)`
 - [ ] Décider : partage des frais égal par groupe ou au prorata des personnes
 
