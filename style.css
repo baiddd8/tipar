@@ -69,3 +69,11 @@ input[type=color]{padding:2px;width:44px;height:44px}
 .err{background:#ffe3ea;color:#7a0f33;border-radius:10px;padding:10px 12px;font-size:14px}
 .recent a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500}
 [hidden]{display:none!important}
+.edit-row{display:grid;grid-template-columns:minmax(0,1fr) 64px 44px 32px;gap:6px;align-items:center}
+.edit-row .btn{padding:10px 0}
+.add-row{display:grid;grid-template-columns:minmax(0,1fr) 64px 44px 32px;gap:6px;align-items:center;margin:2px 0 6px}
+.add-row input{padding:8px 10px}
+.add-row .btn{padding:8px 0;min-height:40px}
+.linkish{background:none;border:0;color:var(--mute);font:500 13px Inter,sans-serif;padding:4px 4px 6px;cursor:pointer;min-height:32px}
+.linkish:hover{color:var(--brand2)}
+.subs.bare{border-left-color:transparent;margin-top:0}

@@ -163,7 +163,7 @@ async function showEvent(slug) {
     sb.from('items').select('*').eq('event_id', ev.id).order('created_at'),
   ]);
   if (g.error) throw g.error; if (it.error) throw it.error;
-  S = { ev, slug, groups: g.data, items: it.data }; addFormEl = null;
+  S = { ev, slug, groups: g.data, items: it.data }; addFormEl = null; subAdd = null; editing = null;
   hTitle.textContent = ev.title; shareBtn.hidden = false;
   subscribe();
   renderEvent();
@@ -206,7 +206,13 @@ async function patchItem(id, patch) {
   const it = S.items.find(x => x.id === id); if (!it) return;
   Object.assign(it, patch); renderEvent();
   const { error } = await sb.from('items').update(patch).eq('id', id);
-  if (error) alert(errText(error));
+  if (error) return alert(errText(error));
+  // Sous-article coché/décoché : l'article parent se coche tout seul quand tout est prêt
+  if ('done' in patch && it.parent_id) {
+    const parent = S.items.find(x => x.id === it.parent_id);
+    const allDone = S.items.filter(x => x.parent_id === it.parent_id).every(x => x.done);
+    if (parent && parent.done !== allDone) patchItem(parent.id, { done: allDone });
+  }
 }
 async function addItems(rows, parentId = null) {
   const { data, error } = await sb.from('items').insert(rows.map(r => ({ event_id: S.ev.id, name: r.name, qty: r.qty, ...(parentId ? { parent_id: parentId } : {}) }))).select();
@@ -366,14 +372,29 @@ function addForm() {
     n, q, h('button', { className: 'btn', style: { padding: '10px 14px' } }, '+'), hint);
   return addFormEl;
 }
+// Formulaire « sous-article » ouvert sous un article (gardé d'un rendu à l'autre)
+let subAdd = null; // { parentId, el }
+function openSubAdd(parentId) {
+  const n = h('input', { placeholder: 'Sous-article (ex. cannelle)', maxLength: 120, enterKeyHint: 'enter' });
+  const q = h('input', { placeholder: 'Qté', maxLength: 40 });
+  const el = h('form', { className: 'add-row sub-add', onsubmit: e => {
+    e.preventDefault(); const rows = parseLines(n.value).map(r => ({ ...r, children: [] })); if (!rows.length) return;
+    const qv = q.value.trim(); if (qv && rows.length === 1) rows[0].qty = qv;
+    addItems(rows, parentId); n.value = ''; q.value = ''; n.focus(); // reste ouvert pour enchaîner
+  } }, n, q, h('button', { className: 'btn', 'aria-label': 'Ajouter' }, '+'),
+    h('button', { type: 'button', className: 'x', 'aria-label': 'Fermer', onclick: () => { subAdd = null; renderEvent(); } }, '×'));
+  subAdd = { parentId, el }; renderEvent(); n.focus();
+  setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+}
 function itemCard(i, gById) {
   const kids = S.items.filter(c => c.parent_id === i.id).sort((a, b) => (a.created_at > b.created_at ? 1 : -1));
   const card = baseCard(i, gById);
-  if (!kids.length) return card;
+  const open = subAdd && subAdd.parentId === i.id;
   const done = kids.filter(c => c.done).length;
-  return h('div', { className: 'family' }, card, h('div', { className: 'subs' },
-    h('div', { className: 'note', style: { fontSize: '13px', margin: '0 0 4px 4px' } }, `${done}/${kids.length} prêt${kids.length > 1 ? 's' : ''}`),
-    kids.map(c => subCard(c, gById))));
+  return h('div', { className: 'family' }, card, h('div', { className: 'subs' + (kids.length || open ? '' : ' bare') },
+    kids.length ? h('div', { className: 'note', style: { fontSize: '13px', margin: '0 0 4px 4px' } }, `${done}/${kids.length} prêt${kids.length > 1 ? 's' : ''}`) : null,
+    kids.map(c => subCard(c, gById)),
+    open ? subAdd.el : h('button', { type: 'button', className: 'linkish', onclick: () => openSubAdd(i.id) }, '＋ sous-article')));
 }
 function subCard(c, gById, parentName) {
   if (editing && editing.id === c.id) return editing.el;
@@ -461,17 +482,15 @@ function openEditGroup(e, g) {
 let editing = null; // { id, el }
 function openEditItem(e, i) {
   e.stopPropagation(); closeMenu();
-  const nm = h('input', { value: i.name, maxLength: 120, className: 'grow', enterKeyHint: 'done' });
-  const q = h('input', { value: i.qty || '', placeholder: 'Qté', maxLength: 40, style: { width: '76px' }, enterKeyHint: 'done' });
+  const nm = h('input', { value: i.name, maxLength: 120, enterKeyHint: 'done' });
+  const q = h('input', { value: i.qty || '', placeholder: 'Qté', maxLength: 40, enterKeyHint: 'done' });
   const stop = () => { editing = null; renderEvent(); };
-  const subs = i.parent_id ? null : h('textarea', { className: 'add-ta', rows: 1, placeholder: 'Ajouter des sous-articles (ex. vin rouge, cannelle, orange)', style: { width: '100%', marginTop: '8px' } });
   const el = h('form', { className: 'it editing', onsubmit: ev => {
     ev.preventDefault(); const v = nm.value.trim(); if (!v) return;
     editing = null; patchItem(i.id, { name: v, qty: q.value.trim() || null });
-    if (subs && subs.value.trim()) addItems(parseLines(subs.value).map(r => ({ ...r, children: [] })), i.id);
-  } }, h('div', { className: 'row', style: { gridColumn: '1 / -1' } }, nm, q,
+  } }, h('div', { className: 'edit-row' }, nm, q,
       h('button', { className: 'btn', style: { padding: '10px 14px' }, 'aria-label': 'Enregistrer' }, '✓'),
-      h('button', { type: 'button', className: 'x', 'aria-label': 'Annuler', onclick: stop }, '×')), subs);
+      h('button', { type: 'button', className: 'x', 'aria-label': 'Annuler', onclick: stop }, '×')));
   editing = { id: i.id, el };
   renderEvent();
   nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length);
