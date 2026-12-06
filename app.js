@@ -346,7 +346,7 @@ function openPicker(anchor, item) {
   placeMenu(anchor, h('div', { className: 'menu' },
     S.groups.map(g => h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: g.id }); } },
       h('span', { style: { fontSize: '20px' } }, g.emoji), g.name, item.group_id === g.id ? ' ✓' : '')),
-    h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: null }); } }, h('span', { style: { fontSize: '20px' } }, '↩'), 'Remettre dans « À prendre »')));
+    item.group_id ? h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: null }); } }, h('span', { style: { fontSize: '20px' } }, '👤'), 'Personne') : null));
 }
 function openAddGroup(e, anchorEl) {
   e.stopPropagation();
