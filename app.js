@@ -282,9 +282,9 @@ function renderEvent() {
     isOn('pool') ? col(null) : null, S.groups.filter(g => isOn(g.id)).map(col)));
 }
 
-// Une ligne = un article. Accepte les listes collées (puces, numéros, cases à cocher) et « x2 » en fin de ligne.
+// Séparateurs : saut de ligne, « ; », « , » (sauf dans un nombre comme 1,5) et « • ». Puces, numéros, cases retirés ; « x2 » en fin = quantité.
 function parseLines(text) {
-  return text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•·–—]|\d+[.)]|\[[ xX]?\]|[☐☑✅✔️]+)\s*/u, '').trim()).filter(Boolean).map(l => {
+  return text.split(/\r?\n|;|,(?!\d)|\s•\s/).map(l => l.replace(/^\s*(?:[-*•·–—]|\d+[.)]|\[[ xX]?\]|[☐☑✅✔️]+)\s*/u, '').trim()).filter(Boolean).map(l => {
     const m = l.match(/^(.*?)\s*[x×]\s*(\d+)$/i);
     return m && m[1] ? { name: m[1].slice(0, 120), qty: 'x' + m[2] } : { name: l.slice(0, 120), qty: null };
   });
@@ -295,7 +295,7 @@ function addForm() {
   const n = h('textarea', { placeholder: 'Ajouter un article…', rows: 1, className: 'grow add-ta' });
   const q = h('input', { placeholder: 'Qté', maxLength: 40, style: { width: '72px' }, 'aria-label': 'Quantité' });
   const grow = () => { n.style.height = 'auto'; n.style.height = Math.min(n.scrollHeight, 220) + 'px'; };
-  const hint = h('p', { className: 'note', style: { margin: '4px 2px 0', flexBasis: '100%' } }, 'Astuce : collez une liste, une ligne = un article.');
+  const hint = h('p', { className: 'note', style: { margin: '4px 2px 0', flexBasis: '100%' } }, 'Astuce : collez une liste, séparée par des retours à la ligne, des virgules ou des points-virgules.');
   const submit = () => {
     const rows = parseLines(n.value); if (!rows.length) return;
     const qv = q.value.trim(); if (qv && rows.length === 1) rows[0].qty = qv;
@@ -303,7 +303,7 @@ function addForm() {
   };
   const refresh = () => {
     const k = parseLines(n.value).length;
-    q.hidden = k > 1; hint.textContent = k > 1 ? k + ' articles seront ajoutés (« x2 » en fin de ligne = quantité).' : 'Astuce : collez une liste, une ligne = un article.';
+    q.hidden = k > 1; hint.textContent = k > 1 ? k + ' articles seront ajoutés (« x2 » à la fin = quantité).' : 'Astuce : collez une liste, séparée par des retours à la ligne, des virgules ou des points-virgules.';
   };
   n.addEventListener('input', () => { grow(); refresh(); });
   n.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/\n/.test(n.value)) { e.preventDefault(); submit(); } });
