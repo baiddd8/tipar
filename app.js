@@ -219,6 +219,18 @@ async function deleteItem(id) {
   const { error } = await sb.from('items').delete().eq('id', id);
   if (error) alert(errText(error));
 }
+async function patchGroup(id, patch) {
+  const g = S.groups.find(x => x.id === id); if (!g) return;
+  Object.assign(g, patch); renderEvent();
+  const { error } = await sb.from('groups').update(patch).eq('id', id);
+  if (error) alert(errText(error));
+}
+async function deleteGroup(id) {
+  S.groups = S.groups.filter(x => x.id !== id);
+  S.items.forEach(i => { if (i.group_id === id) i.group_id = null; }); renderEvent();
+  const { error } = await sb.from('groups').delete().eq('id', id);
+  if (error) alert(errText(error));
+}
 async function addGroup(g) {
   const { data, error } = await sb.from('groups').insert({ ...g, event_id: S.ev.id, position: S.groups.length }).select().single();
   if (error) return alert(errText(error));
@@ -232,7 +244,7 @@ function renderEvent() {
   const legend = h('div', { className: 'legend' },
     S.groups.map(g => {
       const mine = S.items.filter(i => i.group_id === g.id);
-      return h('span', { className: 'chip' }, h('span', { className: 'e' }, g.emoji), h('span', { className: 'n' }, g.name),
+      return h('button', { className: 'chip', style: { cursor: 'pointer' }, title: 'Modifier le groupe', onclick: e => openEditGroup(e, g) }, h('span', { className: 'e' }, g.emoji), h('span', { className: 'n' }, g.name),
         h('span', { className: 'c' }, `${mine.filter(i => i.done).length}/${mine.length}`));
     }),
     h('button', { className: 'chip', style: { cursor: 'pointer' }, onclick: openAddGroup }, '+ Groupe'));
@@ -328,6 +340,22 @@ function openAddGroup(e, anchorEl) {
     addGroup({ emoji: em.value.trim() || '⭐', name: nm.value.trim(), color: co.value }); closeMenu();
   } }, h('div', { className: 'row' }, emF, nm, co), h('button', { className: 'btn' }, 'Ajouter le groupe')));
   nm.focus();
+}
+
+function openEditGroup(e, g) {
+  e.stopPropagation();
+  if (menu) return closeMenu();
+  const emF = emojiField(g.emoji); const em = emF.querySelector('input');
+  const nm = h('input', { value: g.name, maxLength: 60, className: 'grow' });
+  const co = h('input', { type: 'color', value: g.color });
+  const n = S.items.filter(i => i.group_id === g.id).length;
+  placeMenu(e.currentTarget, h('form', { className: 'menu stack', style: { padding: '12px', width: 'min(340px,92vw)' }, onsubmit: ev => {
+    ev.preventDefault(); if (!nm.value.trim()) return;
+    patchGroup(g.id, { emoji: em.value.trim() || g.emoji, name: nm.value.trim(), color: co.value }); closeMenu();
+  } }, h('div', { className: 'row' }, emF, nm, co), h('button', { className: 'btn' }, 'Enregistrer'),
+    h('button', { type: 'button', style: { color: 'var(--brand2)' }, onclick: () => {
+      if (confirm(`Supprimer « ${g.name} » ?` + (n ? ` Ses ${n} article(s) reviendront dans « À prendre ».` : ''))) { closeMenu(); deleteGroup(g.id); }
+    } }, 'Supprimer le groupe')));
 }
 
 // ───────── partage ─────────
