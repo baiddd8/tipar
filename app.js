@@ -249,6 +249,20 @@ function renderEvent() {
     }),
     h('button', { className: 'chip', style: { cursor: 'pointer' }, onclick: openAddGroup }, '+ Groupe'));
 
+  // Filtre d'affichage (par appareil) : quelles colonnes montrer
+  const fkey = 'show:' + S.slug; let shown = store.get(fkey, null); // null = tout
+  const ids = ['pool', ...S.groups.map(g => g.id)];
+  const isOn = id => !shown || shown.includes(id);
+  const toggle = id => {
+    let cur = shown ? [...shown] : []; // depuis « Tout », toucher un groupe = ne montrer que lui
+    cur = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
+    store.set(fkey, cur.length && cur.length < ids.length ? cur : null); renderEvent();
+  };
+  const filters = S.groups.length ? h('div', { className: 'filters' }, h('span', { className: 'note' }, 'Afficher :'),
+    h('button', { className: 'fchip', 'aria-pressed': String(!shown), onclick: () => { store.set(fkey, null); renderEvent(); } }, 'Tout'),
+    h('button', { className: 'fchip', 'aria-pressed': String(!!shown && shown.includes('pool')), onclick: () => toggle('pool') }, 'À prendre'),
+    S.groups.map(g => h('button', { className: 'fchip', 'aria-pressed': String(!!shown && shown.includes(g.id)), onclick: () => toggle(g.id) }, g.emoji + ' ' + g.name))) : null;
+
   const col = (g) => {
     const list = S.items.filter(i => (i.group_id || null) === (g ? g.id : null));
     const done = list.filter(i => i.done).length;
@@ -260,11 +274,12 @@ function renderEvent() {
         h('span', { className: 'note', style: { marginLeft: 'auto', fontFamily: 'Inter' } }, g ? `${done}/${list.length}` : String(list.length))),
       g ? h('div', { className: 'bar' }, h('i', { style: { width: (list.length ? done / list.length * 100 : 0) + '%' } })) : null,
       g ? null : addForm(),
-      list.length ? list.map(i => itemCard(i, gById)) : h('p', { className: 'empty' }, g ? 'Glissez un article ici.' : 'Tout est pris 🎉'));
+      list.length ? list.map(i => itemCard(i, gById)) : h('p', { className: 'empty' }, g ? 'Glissez un article ici.' : (S.items.length ? 'Tout est pris 🎉' : 'Rien pour l\'instant : ajoutez le premier article.')));
     if (g) zone.style.setProperty('--c', g.color);
     return zone;
   };
-  app.replaceChildren(legend, h('div', { className: 'board' }, col(null), S.groups.map(col)));
+  app.replaceChildren(legend, filters || '', h('div', { className: 'board' },
+    isOn('pool') ? col(null) : null, S.groups.filter(g => isOn(g.id)).map(col)));
 }
 
 // Une ligne = un article. Accepte les listes collées (puces, numéros, cases à cocher) et « x2 » en fin de ligne.
@@ -277,21 +292,25 @@ function parseLines(text) {
 let addFormEl = null; // gardé d'un rendu à l'autre pour ne pas perdre ce qu'on tape quand la liste bouge
 function addForm() {
   if (addFormEl) return addFormEl;
-  const n = h('textarea', { placeholder: 'Ajouter (ex. champagne)\nou coller une liste, une ligne par article', rows: 1, className: 'grow add-ta' });
+  const n = h('textarea', { placeholder: 'Ajouter un article…', rows: 1, className: 'grow add-ta' });
+  const q = h('input', { placeholder: 'Qté', maxLength: 40, style: { width: '72px' }, 'aria-label': 'Quantité' });
   const grow = () => { n.style.height = 'auto'; n.style.height = Math.min(n.scrollHeight, 220) + 'px'; };
+  const hint = h('p', { className: 'note', style: { margin: '4px 2px 0', flexBasis: '100%' } }, 'Astuce : collez une liste, une ligne = un article.');
   const submit = () => {
     const rows = parseLines(n.value); if (!rows.length) return;
-    addItems(rows); n.value = ''; grow(); n.focus();
+    const qv = q.value.trim(); if (qv && rows.length === 1) rows[0].qty = qv;
+    addItems(rows); n.value = ''; q.value = ''; grow(); refresh(); n.focus();
   };
-  n.addEventListener('input', grow);
+  const refresh = () => {
+    const k = parseLines(n.value).length;
+    q.hidden = k > 1; hint.textContent = k > 1 ? k + ' articles seront ajoutés (« x2 » en fin de ligne = quantité).' : 'Astuce : collez une liste, une ligne = un article.';
+  };
+  n.addEventListener('input', () => { grow(); refresh(); });
   n.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/\n/.test(n.value)) { e.preventDefault(); submit(); } });
-  const count = h('span', { className: 'note' });
-  n.addEventListener('input', () => { const k = parseLines(n.value).length; count.textContent = k > 1 ? k + ' articles' : ''; });
   addFormEl = h('form', { className: 'row', style: { marginBottom: '10px', alignItems: 'flex-start' }, onsubmit: e => { e.preventDefault(); submit(); } },
-    n, h('button', { className: 'btn', style: { padding: '10px 14px' } }, '+'), count);
+    n, q, h('button', { className: 'btn', style: { padding: '10px 14px' } }, '+'), hint);
   return addFormEl;
 }
-
 function itemCard(i, gById) {
   const g = gById[i.group_id];
   const who = h('button', { className: 'who' + (g ? ' set' : ''), title: 'Qui prend ?', onclick: e => openPicker(e.currentTarget, i) }, g ? g.emoji : '＋');
@@ -299,7 +318,7 @@ function itemCard(i, gById) {
   return h('div', { className: 'it' + (i.done ? ' done' : ''), draggable: true,
     ondragstart: () => { dragId = i.id; }, ondragend: () => { dragId = null; } },
     h('input', { type: 'checkbox', checked: i.done, 'aria-label': 'Fait', onchange: e => patchItem(i.id, { done: e.target.checked }) }),
-    h('div', { className: 'nm' }, i.name, i.qty ? h('span', { className: 'qty' }, ' · ' + i.qty) : null),
+    h('div', { className: 'nm', style: { cursor: 'pointer' }, title: 'Modifier', onclick: e => openEditItem(e, i) }, i.name, i.qty ? h('span', { className: 'qty' }, ' · ' + i.qty) : null),
     who,
     h('button', { className: 'x', 'aria-label': 'Supprimer', onclick: () => { if (confirm('Supprimer « ' + i.name + ' » ?')) deleteItem(i.id); } }, '×'));
 }
@@ -356,6 +375,18 @@ function openEditGroup(e, g) {
     h('button', { type: 'button', style: { color: 'var(--brand2)' }, onclick: () => {
       if (confirm(`Supprimer « ${g.name} » ?` + (n ? ` Ses ${n} article(s) reviendront dans « À prendre ».` : ''))) { closeMenu(); deleteGroup(g.id); }
     } }, 'Supprimer le groupe')));
+}
+
+function openEditItem(e, i) {
+  e.stopPropagation();
+  if (menu) return closeMenu();
+  const nm = h('input', { value: i.name, maxLength: 120, className: 'grow' });
+  const q = h('input', { value: i.qty || '', placeholder: 'Qté', maxLength: 40, style: { width: '84px' } });
+  placeMenu(e.currentTarget, h('form', { className: 'menu stack', style: { padding: '12px', width: 'min(340px,92vw)' }, onsubmit: ev => {
+    ev.preventDefault(); if (!nm.value.trim()) return;
+    patchItem(i.id, { name: nm.value.trim(), qty: q.value.trim() || null }); closeMenu();
+  } }, h('div', { className: 'row' }, nm, q), h('button', { className: 'btn' }, 'Enregistrer')));
+  nm.focus();
 }
 
 // ───────── partage ─────────

@@ -43,6 +43,9 @@ input[type=color]{padding:2px;width:44px;height:44px}
 .chip .e{font-size:20px}
 .chip .n{font-weight:600}
 .chip .c{color:var(--mute)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-6px 0 14px}
+.fchip{font:500 14px Inter,sans-serif;padding:6px 12px;min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.fchip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .board{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start}
 .col{background:var(--soft);border:1px solid var(--line);border-top:4px solid var(--c,var(--mute));border-radius:14px;padding:12px;min-height:120px}
 .col.over{outline:2px dashed var(--c,var(--brand));outline-offset:2px}
@@ -75,7 +78,7 @@ input[type=color]{padding:2px;width:44px;height:44px}
 <header class="top"><a class="logo" href="#/">tipar</a><span class="title" id="hTitle"></span><button class="btn ghost" id="shareBtn" hidden>Partager</button></header>
 <main class="wrap" id="app"><p class="note" style="margin-top:24px">Chargement…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
