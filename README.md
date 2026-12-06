@@ -17,7 +17,7 @@ Web app légère pour répartir les courses et les tâches d'un événement entr
 - [x] **Supabase** : projet créé (`tpbvskgqlcdahylakhim`)
 - [ ] Authentication → Providers → activer **Anonymous sign-ins**
 - [x] Project URL et clé publishable → dans `config.js`. **Ne jamais committer la clé `secret` / `service_role`.**
-- [ ] SQL Editor : coller et exécuter `supabase/schema.sql` (tables, RLS, RPC, Realtime)
+- [ ] SQL Editor : migration `supabase/migrations/20261206150000_init.sql` (appliquée par l’intégration GitHub, ou à coller dans SQL Editor) (tables, RLS, RPC, Realtime)
 - [ ] GitHub : Settings → Pages → Source = branche `main`, dossier `/ (root)`
 - [ ] Décider : partage des frais égal par groupe ou au prorata des personnes
 
