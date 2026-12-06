@@ -51,7 +51,11 @@ async function route() {
   closeMenu();
   if (channel) { sb.removeChannel(channel); channel = null; }
   shareBtn.hidden = true; hTitle.textContent = '';
-  const m = location.hash.match(/^#\/e\/([A-Za-z0-9_-]{10,})/);
+  const m = location.hash.match(/^#\/e\/([A-Za-z0-9_-]{10,})(?:\/k\/([A-Za-z0-9-]+))?/);
+  if (m && m[2]) { // lien complet : le mot de passe est dans le lien, on le garde et on le retire de la barre d'adresse
+    store.set('pw:' + m[1], m[2]);
+    history.replaceState(null, '', '#/e/' + m[1]);
+  }
   try {
     await ensureSession();
     if (m) await showEvent(m[1]); else showHome();
@@ -276,12 +280,14 @@ function openAddGroup(e) {
 
 // ───────── partage ─────────
 function openShare() {
-  const url = linkFor(S.slug); const pw = store.get('pw:' + S.slug, null);
-  const text = `${S.ev.title} — qui prend quoi ? ${url}` + (pw ? `\nMot de passe : ${pw}` : '');
+  const pw = store.get('pw:' + S.slug, null);
+  const url = linkFor(S.slug) + (pw ? '/k/' + pw : ''); // avec le mot de passe : un appui suffit, jamais besoin de le taper
+  const text = `${S.ev.title} — qui prend quoi ? ${url}`;
   const copied = h('span', { className: 'note' });
   placeMenu(shareBtn, h('div', { className: 'menu share', style: { padding: '12px', width: 'min(360px,92vw)' } },
     h('strong', {}, 'Lien à partager'), h('div', { className: 'code' }, url),
-    pw ? [h('strong', {}, 'Mot de passe'), h('div', { className: 'code' }, pw)] : null,
+    pw ? [h('p', { className: 'note', style: { margin: 0 } }, 'Ce lien contient le mot de passe : il suffit de le rouvrir pour revenir, même après avoir vidé le navigateur.'),
+      h('strong', {}, 'Mot de passe seul'), h('div', { className: 'code' }, pw)] : null,
     h('div', { className: 'row' },
       h('button', { className: 'btn', onclick: async () => {
         if (navigator.share) { try { await navigator.share({ title: S.ev.title, text }); return; } catch {} }
