@@ -208,14 +208,16 @@ async function patchItem(id, patch) {
   const { error } = await sb.from('items').update(patch).eq('id', id);
   if (error) alert(errText(error));
 }
-async function addItems(rows) {
-  const { data, error } = await sb.from('items').insert(rows.map(r => ({ event_id: S.ev.id, name: r.name, qty: r.qty }))).select();
+async function addItems(rows, parentId = null) {
+  const { data, error } = await sb.from('items').insert(rows.map(r => ({ event_id: S.ev.id, name: r.name, qty: r.qty, ...(parentId ? { parent_id: parentId } : {}) }))).select();
   if (error) return alert(errText(error));
   for (const d of data) if (!S.items.some(x => x.id === d.id)) S.items.push(d);
   renderEvent();
+  // sous-articles : une fois les parents créés (même ordre que l'insertion)
+  for (let k = 0; k < rows.length; k++) if (rows[k].children && rows[k].children.length && data[k]) await addItems(rows[k].children, data[k].id);
 }
 async function deleteItem(id) {
-  S.items = S.items.filter(x => x.id !== id); renderEvent();
+  S.items = S.items.filter(x => x.id !== id && x.parent_id !== id); renderEvent();
   const { error } = await sb.from('items').delete().eq('id', id);
   if (error) alert(errText(error));
 }
@@ -302,7 +304,9 @@ function renderEvent() {
     S.groups.map(g => h('button', { className: 'fchip', 'aria-pressed': String(!!shown && shown.includes(g.id)), onclick: () => toggle(g.id) }, g.emoji + ' ' + g.name))) : null;
 
   const col = (g) => {
-    const list = S.items.filter(i => (i.group_id || null) === (g ? g.id : null));
+    const list = S.items.filter(i => !i.parent_id && (i.group_id || null) === (g ? g.id : null));
+    const byId = Object.fromEntries(S.items.map(i => [i.id, i]));
+    const extra = g ? S.items.filter(i => i.parent_id && i.group_id === g.id && byId[i.parent_id] && byId[i.parent_id].group_id !== g.id) : [];
     const done = list.filter(i => i.done).length;
     const zone = h('section', { className: 'col', style: { '--c': g ? g.color : '' },
       'data-gid': g ? g.id : '' },
@@ -310,7 +314,8 @@ function renderEvent() {
         h('span', { className: 'note', style: { marginLeft: 'auto', fontFamily: 'Inter' } }, g ? `${done}/${list.length}` : String(list.length))),
       g ? h('div', { className: 'bar' }, h('i', { style: { width: (list.length ? done / list.length * 100 : 0) + '%' } })) : null,
       g ? null : addForm(),
-      list.length ? list.map(i => itemCard(i, gById)) : h('p', { className: 'empty' }, g ? 'Glissez un article ici (poignée ⠿) ou touchez son ＋.' : (S.items.length ? 'Tout est pris 🎉' : 'Rien pour l\'instant : ajoutez le premier article.')));
+      extra.length ? h('div', { className: 'subs', style: { margin: '0 0 8px' } }, extra.map(c => subCard(c, gById, byId[c.parent_id].name))) : null,
+      list.length ? list.map(i => itemCard(i, gById)) : extra.length ? null : h('p', { className: 'empty' }, g ? 'Glissez un article ici (poignée ⠿) ou touchez son ＋.' : (S.items.length ? 'Tout est pris 🎉' : 'Rien pour l\'instant : ajoutez le premier article.')));
     if (g) zone.style.setProperty('--c', g.color);
     return zone;
   };
@@ -318,12 +323,26 @@ function renderEvent() {
     isOn('pool') ? col(null) : null, S.groups.filter(g => isOn(g.id)).map(col)));
 }
 
+// Découpe un texte collé en articles.
 // Séparateurs : saut de ligne, « ; », « , » (sauf dans un nombre comme 1,5) et « • ». Puces, numéros, cases retirés ; « x2 » en fin = quantité.
+// Sous-articles : « Vin chaud : vin rouge, cannelle, orange » ou des lignes indentées sous l'article.
 function parseLines(text) {
-  return text.split(/\r?\n|;|,(?!\d)|\s•\s/).map(l => l.replace(/^\s*(?:[-*•·–—]|\d+[.)]|\[[ xX]?\]|[☐☑✅✔️]+)\s*/u, '').trim()).filter(Boolean).map(l => {
+  const clean = l => l.replace(/^\s*(?:[-*•·–—]|\d+[.)]|\[[ xX]?\]|[☐☑✅✔️]+)\s*/u, '').trim();
+  const item = l => {
     const m = l.match(/^(.*?)\s*[x×]\s*(\d+)$/i);
-    return m && m[1] ? { name: m[1].slice(0, 120), qty: 'x' + m[2] } : { name: l.slice(0, 120), qty: null };
-  });
+    return m && m[1] ? { name: m[1].slice(0, 120), qty: 'x' + m[2], children: [] } : { name: l.slice(0, 120), qty: null, children: [] };
+  };
+  const split = t => t.split(/,(?!\d)|\s•\s/).map(clean).filter(Boolean).map(item);
+  const out = [];
+  for (const raw of text.split(/\r?\n|;/)) {
+    if (!raw.trim()) continue;
+    const body = clean(raw);
+    const colon = body.match(/^([^:]+?)\s*:\s*(.*)$/);
+    if (colon && !/^\d+$/.test(colon[1])) { out.push({ ...item(colon[1]), children: split(colon[2]) }); continue; }
+    if (/^(\s{2,}|\t)/.test(raw) && out.length) { out[out.length - 1].children.push(...split(body)); continue; }
+    out.push(...split(body));
+  }
+  return out;
 }
 let addFormEl = null; // gardé d'un rendu à l'autre pour ne pas perdre ce qu'on tape quand la liste bouge
 function addForm() {
@@ -331,15 +350,15 @@ function addForm() {
   const n = h('textarea', { placeholder: 'Ajouter un article…', rows: 1, className: 'grow add-ta' });
   const q = h('input', { placeholder: 'Qté', maxLength: 40, style: { width: '72px' }, 'aria-label': 'Quantité' });
   const grow = () => { n.style.height = 'auto'; n.style.height = Math.min(n.scrollHeight, 220) + 'px'; };
-  const hint = h('p', { className: 'note', style: { margin: '4px 2px 0', flexBasis: '100%' } }, 'Astuce : collez une liste, séparée par des retours à la ligne, des virgules ou des points-virgules.');
+  const hint = h('p', { className: 'note', style: { margin: '4px 2px 0', flexBasis: '100%' } }, 'Astuce : collez une liste (retours à la ligne, virgules ou points-virgules). « Vin chaud : vin rouge, cannelle » crée des sous-articles.');
   const submit = () => {
     const rows = parseLines(n.value); if (!rows.length) return;
     const qv = q.value.trim(); if (qv && rows.length === 1) rows[0].qty = qv;
     addItems(rows); n.value = ''; q.value = ''; grow(); refresh(); n.focus();
   };
   const refresh = () => {
-    const k = parseLines(n.value).length;
-    q.hidden = k > 1; hint.textContent = k > 1 ? k + ' articles seront ajoutés (« x2 » à la fin = quantité).' : 'Astuce : collez une liste, séparée par des retours à la ligne, des virgules ou des points-virgules.';
+    const rows = parseLines(n.value); const k = rows.length; const sub = rows.reduce((a, r) => a + r.children.length, 0);
+    q.hidden = k > 1 || sub > 0; hint.textContent = k > 1 || sub ? k + ' article' + (k > 1 ? 's' : '') + (sub ? ' + ' + sub + ' sous-article' + (sub > 1 ? 's' : '') : '') + ' seront ajoutés.' : 'Astuce : collez une liste (retours à la ligne, virgules ou points-virgules). « Vin chaud : vin rouge, cannelle » crée des sous-articles.';
   };
   n.addEventListener('input', () => { grow(); refresh(); });
   n.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/\n/.test(n.value)) { e.preventDefault(); submit(); } });
@@ -348,6 +367,27 @@ function addForm() {
   return addFormEl;
 }
 function itemCard(i, gById) {
+  const kids = S.items.filter(c => c.parent_id === i.id).sort((a, b) => (a.created_at > b.created_at ? 1 : -1));
+  const card = baseCard(i, gById);
+  if (!kids.length) return card;
+  const done = kids.filter(c => c.done).length;
+  return h('div', { className: 'family' }, card, h('div', { className: 'subs' },
+    h('div', { className: 'note', style: { fontSize: '13px', margin: '0 0 4px 4px' } }, `${done}/${kids.length} prêt${kids.length > 1 ? 's' : ''}`),
+    kids.map(c => subCard(c, gById))));
+}
+function subCard(c, gById, parentName) {
+  if (editing && editing.id === c.id) return editing.el;
+  const g = gById[c.group_id];
+  const who = h('button', { className: 'who small' + (g ? ' set' : ''), title: 'Qui prend ?', onclick: e => openPicker(e.currentTarget, c) }, g ? g.emoji : '＋');
+  if (g) who.style.setProperty('--c', g.color);
+  return h('div', { className: 'it sub' + (c.done ? ' done' : '') },
+    h('input', { type: 'checkbox', checked: c.done, 'aria-label': 'Fait', onchange: e => patchItem(c.id, { done: e.target.checked }) }),
+    h('div', { className: 'nm', style: { cursor: 'pointer' }, onclick: e => openEditItem(e, c) },
+      parentName ? h('span', { className: 'qty' }, parentName + ' › ') : null, c.name, c.qty ? h('span', { className: 'qty' }, ' · ' + c.qty) : null),
+    who,
+    h('button', { className: 'x', 'aria-label': 'Supprimer', onclick: () => { if (confirm('Supprimer « ' + c.name + ' » ?')) deleteItem(c.id); } }, '×'));
+}
+function baseCard(i, gById) {
   if (editing && editing.id === i.id) return editing.el;
   const g = gById[i.group_id];
   const who = h('button', { className: 'who' + (g ? ' set' : ''), title: 'Qui prend ?', onclick: e => openPicker(e.currentTarget, i) }, g ? g.emoji : '＋');
@@ -424,12 +464,14 @@ function openEditItem(e, i) {
   const nm = h('input', { value: i.name, maxLength: 120, className: 'grow', enterKeyHint: 'done' });
   const q = h('input', { value: i.qty || '', placeholder: 'Qté', maxLength: 40, style: { width: '76px' }, enterKeyHint: 'done' });
   const stop = () => { editing = null; renderEvent(); };
+  const subs = i.parent_id ? null : h('textarea', { className: 'add-ta', rows: 1, placeholder: 'Ajouter des sous-articles (ex. vin rouge, cannelle, orange)', style: { width: '100%', marginTop: '8px' } });
   const el = h('form', { className: 'it editing', onsubmit: ev => {
     ev.preventDefault(); const v = nm.value.trim(); if (!v) return;
     editing = null; patchItem(i.id, { name: v, qty: q.value.trim() || null });
+    if (subs && subs.value.trim()) addItems(parseLines(subs.value).map(r => ({ ...r, children: [] })), i.id);
   } }, h('div', { className: 'row', style: { gridColumn: '1 / -1' } }, nm, q,
       h('button', { className: 'btn', style: { padding: '10px 14px' }, 'aria-label': 'Enregistrer' }, '✓'),
-      h('button', { type: 'button', className: 'x', 'aria-label': 'Annuler', onclick: stop }, '×')));
+      h('button', { type: 'button', className: 'x', 'aria-label': 'Annuler', onclick: stop }, '×')), subs);
   editing = { id: i.id, el };
   renderEvent();
   nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length);
