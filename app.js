@@ -307,18 +307,23 @@ function placeMenu(anchor, el) {
 }
 function openPicker(anchor, item) {
   if (menu) return closeMenu();
+  if (!S.groups.length) { // pas encore de groupe : on propose d'en créer un tout de suite
+    return placeMenu(anchor, h('div', { className: 'menu' },
+      h('p', { className: 'note', style: { margin: '6px 10px' } }, "Aucun groupe pour l'instant."),
+      h('button', { onclick: e => { closeMenu(); openAddGroup(e, anchor); } }, h('span', { style: { fontSize: '20px' } }, '＋'), 'Créer un groupe')));
+  }
   placeMenu(anchor, h('div', { className: 'menu' },
     S.groups.map(g => h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: g.id }); } },
       h('span', { style: { fontSize: '20px' } }, g.emoji), g.name, item.group_id === g.id ? ' ✓' : '')),
     h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: null }); } }, h('span', { style: { fontSize: '20px' } }, '↩'), 'Remettre dans « À prendre »')));
 }
-function openAddGroup(e) {
+function openAddGroup(e, anchorEl) {
   e.stopPropagation();
   const i = S.groups.length;
   const emF = emojiField(EMOJIS[i % EMOJIS.length]); const em = emF.querySelector('input');
   const nm = h('input', { placeholder: 'Nom du groupe', maxLength: 60, className: 'grow' });
   const co = h('input', { type: 'color', value: PALETTE[i % PALETTE.length] });
-  placeMenu(e.currentTarget, h('form', { className: 'menu stack', style: { padding: '12px', width: 'min(340px,92vw)' }, onsubmit: ev => {
+  placeMenu(anchorEl || e.currentTarget, h('form', { className: 'menu stack', style: { padding: '12px', width: 'min(340px,92vw)' }, onsubmit: ev => {
     ev.preventDefault(); if (!nm.value.trim()) return;
     addGroup({ emoji: em.value.trim() || '⭐', name: nm.value.trim(), color: co.value }); closeMenu();
   } }, h('div', { className: 'row' }, emF, nm, co), h('button', { className: 'btn' }, 'Ajouter le groupe')));
