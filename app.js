@@ -237,7 +237,45 @@ async function addGroup(g) {
   if (!S.groups.some(x => x.id === data.id)) { S.groups.push(data); renderEvent(); }
 }
 
-let dragId = null;
+// Glisser-déposer au doigt et à la souris (Pointer Events) : on attrape la poignée ⠿.
+let drag = null;
+function colAt(x, y) { const el = document.elementFromPoint(x, y); return el && el.closest('.col'); }
+function startDrag(e, item) {
+  e.preventDefault();
+  const card = e.currentTarget.closest('.it'); const r = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true); ghost.classList.add('drag-ghost');
+  Object.assign(ghost.style, { width: r.width + 'px', left: r.left + 'px', top: r.top + 'px' });
+  document.body.append(ghost); card.classList.add('dragging');
+  drag = { item, card, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, over: null, x: e.clientX, y: e.clientY, raf: 0 };
+  const scroll = () => { // défilement auto près des bords
+    if (!drag) return;
+    const edge = 70; const v = drag.y < edge ? -12 : drag.y > innerHeight - edge ? 12 : 0;
+    if (v) { scrollBy(0, v); hover(); }
+    drag.raf = requestAnimationFrame(scroll);
+  };
+  drag.raf = requestAnimationFrame(scroll);
+  addEventListener('pointermove', moveDrag, { passive: false });
+  addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+}
+function hover() {
+  const c = colAt(drag.x, drag.y);
+  if (c !== drag.over) { drag.over?.classList.remove('over'); c?.classList.add('over'); drag.over = c; }
+}
+function moveDrag(e) {
+  if (!drag) return; e.preventDefault();
+  drag.x = e.clientX; drag.y = e.clientY;
+  drag.ghost.style.left = (e.clientX - drag.dx) + 'px'; drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+  hover();
+}
+function endDrag() {
+  if (!drag) return;
+  const d = drag; drag = null; cancelAnimationFrame(d.raf);
+  removeEventListener('pointermove', moveDrag); removeEventListener('pointerup', endDrag); removeEventListener('pointercancel', endDrag);
+  d.ghost.remove(); d.card.classList.remove('dragging'); d.over?.classList.remove('over');
+  const c = colAt(d.x, d.y); if (!c) return;
+  const gid = c.dataset.gid || null;
+  if ((d.item.group_id || null) !== gid) patchItem(d.item.id, { group_id: gid });
+}
 function renderEvent() {
   if (!S) return;
   const gById = Object.fromEntries(S.groups.map(g => [g.id, g]));
@@ -267,14 +305,12 @@ function renderEvent() {
     const list = S.items.filter(i => (i.group_id || null) === (g ? g.id : null));
     const done = list.filter(i => i.done).length;
     const zone = h('section', { className: 'col', style: { '--c': g ? g.color : '' },
-      ondragover: e => { e.preventDefault(); zone.classList.add('over'); },
-      ondragleave: () => zone.classList.remove('over'),
-      ondrop: e => { e.preventDefault(); zone.classList.remove('over'); if (dragId) patchItem(dragId, { group_id: g ? g.id : null }); dragId = null; } },
+      'data-gid': g ? g.id : '' },
       h('h3', {}, g ? h('span', { className: 'e' }, g.emoji) : null, g ? g.name : 'À prendre',
         h('span', { className: 'note', style: { marginLeft: 'auto', fontFamily: 'Inter' } }, g ? `${done}/${list.length}` : String(list.length))),
       g ? h('div', { className: 'bar' }, h('i', { style: { width: (list.length ? done / list.length * 100 : 0) + '%' } })) : null,
       g ? null : addForm(),
-      list.length ? list.map(i => itemCard(i, gById)) : h('p', { className: 'empty' }, g ? 'Glissez un article ici.' : (S.items.length ? 'Tout est pris 🎉' : 'Rien pour l\'instant : ajoutez le premier article.')));
+      list.length ? list.map(i => itemCard(i, gById)) : h('p', { className: 'empty' }, g ? 'Glissez un article ici (poignée ⠿) ou touchez son ＋.' : (S.items.length ? 'Tout est pris 🎉' : 'Rien pour l\'instant : ajoutez le premier article.')));
     if (g) zone.style.setProperty('--c', g.color);
     return zone;
   };
@@ -315,8 +351,8 @@ function itemCard(i, gById) {
   const g = gById[i.group_id];
   const who = h('button', { className: 'who' + (g ? ' set' : ''), title: 'Qui prend ?', onclick: e => openPicker(e.currentTarget, i) }, g ? g.emoji : '＋');
   if (g) who.style.setProperty('--c', g.color);
-  return h('div', { className: 'it' + (i.done ? ' done' : ''), draggable: true,
-    ondragstart: () => { dragId = i.id; }, ondragend: () => { dragId = null; } },
+  return h('div', { className: 'it' + (i.done ? ' done' : '') },
+    h('span', { className: 'grip', 'aria-hidden': 'true', onpointerdown: e => startDrag(e, i) }, '⠿'),
     h('input', { type: 'checkbox', checked: i.done, 'aria-label': 'Fait', onchange: e => patchItem(i.id, { done: e.target.checked }) }),
     h('div', { className: 'nm', style: { cursor: 'pointer' }, title: 'Modifier', onclick: e => openEditItem(e, i) }, i.name, i.qty ? h('span', { className: 'qty' }, ' · ' + i.qty) : null),
     who,

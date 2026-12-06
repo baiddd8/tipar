@@ -54,12 +54,15 @@ input[type=color]{padding:2px;width:44px;height:44px}
 .bar{height:5px;border-radius:3px;background:var(--line);margin:6px 0 10px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--c,var(--brand))}
 .add-ta{resize:none;line-height:1.4;font:16px/1.4 Inter,sans-serif;min-height:44px}
-.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 10px;margin-bottom:6px;cursor:grab}
+.it{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 2px;margin-bottom:6px}
+.grip{touch-action:none;cursor:grab;color:var(--mute);font-size:20px;width:28px;min-height:44px;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.it.dragging{opacity:.35}
+.drag-ghost{position:fixed;z-index:70;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.2);transform:rotate(-1.5deg);margin:0}
 .it.done .nm{text-decoration:line-through;color:var(--mute)}
 .it input[type=checkbox]{width:22px;height:22px;accent-color:var(--brand)}
 .nm{overflow-wrap:anywhere}
 .qty{color:var(--mute);font-size:14px}
-.who{font-size:20px;min-width:44px;min-height:40px;border-radius:10px;border:1px dashed var(--line);background:var(--soft);cursor:pointer}
+.who{color:var(--ink);font-size:20px;min-width:44px;min-height:40px;border-radius:10px;border:1px dashed var(--line);background:var(--soft);cursor:pointer}
 .who.set{border-style:solid;border-color:transparent;background:color-mix(in srgb,var(--c) 18%,transparent)}
 .menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:220px}
 .menu button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:10px;border-radius:8px;font:15px Inter;color:var(--ink);cursor:pointer}
@@ -78,7 +81,7 @@ input[type=color]{padding:2px;width:44px;height:44px}
 <header class="top"><a class="logo" href="#/">tipar</a><span class="title" id="hTitle"></span><button class="btn ghost" id="shareBtn" hidden>Partager</button></header>
 <main class="wrap" id="app"><p class="note" style="margin-top:24px">Chargement…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
