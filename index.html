@@ -61,6 +61,7 @@ input[type=color]{padding:2px;width:44px;height:44px}
 .menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:220px}
 .menu button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:10px;border-radius:8px;font:15px Inter;color:var(--ink);cursor:pointer}
 .menu button:hover{background:var(--soft)}
+.menu .btn,.menu .btn:hover{width:auto;justify-content:center;background:var(--brand);color:#fff;font-weight:600;padding:10px 16px}
 .empty{color:var(--mute);font-size:14px;padding:8px 2px}
 .share{display:grid;gap:8px}
 .code{font:600 15px ui-monospace,monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
@@ -74,7 +75,7 @@ input[type=color]{padding:2px;width:44px;height:44px}
 <header class="top"><a class="logo" href="#/">tipar</a><span class="title" id="hTitle"></span><button class="btn ghost" id="shareBtn" hidden>Partager</button></header>
 <main class="wrap" id="app"><p class="note" style="margin-top:24px">Chargement…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
