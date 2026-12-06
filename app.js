@@ -348,6 +348,7 @@ function addForm() {
   return addFormEl;
 }
 function itemCard(i, gById) {
+  if (editing && editing.id === i.id) return editing.el;
   const g = gById[i.group_id];
   const who = h('button', { className: 'who' + (g ? ' set' : ''), title: 'Qui prend ?', onclick: e => openPicker(e.currentTarget, i) }, g ? g.emoji : '＋');
   if (g) who.style.setProperty('--c', g.color);
@@ -369,6 +370,9 @@ document.addEventListener('click', e => {
 function placeMenu(anchor, el) {
   closeMenu(); menu = el; document.body.append(el);
   const r = anchor.getBoundingClientRect(); const w = el.offsetWidth, hgt = el.offsetHeight;
+  if (el.tagName === 'FORM' && innerWidth < 700) { // formulaire sur téléphone : en haut, au-dessus du clavier
+    el.style.left = Math.max(8, (innerWidth - w) / 2) + 'px'; el.style.top = 'calc(env(safe-area-inset-top,0px) + 76px)'; return;
+  }
   el.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
   el.style.top = (r.bottom + hgt + 8 > innerHeight ? Math.max(8, r.top - hgt - 6) : r.bottom + 6) + 'px';
 }
@@ -413,16 +417,23 @@ function openEditGroup(e, g) {
     } }, 'Supprimer le groupe')));
 }
 
+// Modification dans la carte elle-même : le clavier fait défiler jusqu'au champ, rien n'est caché.
+let editing = null; // { id, el }
 function openEditItem(e, i) {
-  e.stopPropagation();
-  if (menu) return closeMenu();
-  const nm = h('input', { value: i.name, maxLength: 120, className: 'grow' });
-  const q = h('input', { value: i.qty || '', placeholder: 'Qté', maxLength: 40, style: { width: '84px' } });
-  placeMenu(e.currentTarget, h('form', { className: 'menu stack', style: { padding: '12px', width: 'min(340px,92vw)' }, onsubmit: ev => {
-    ev.preventDefault(); if (!nm.value.trim()) return;
-    patchItem(i.id, { name: nm.value.trim(), qty: q.value.trim() || null }); closeMenu();
-  } }, h('div', { className: 'row' }, nm, q), h('button', { className: 'btn' }, 'Enregistrer')));
-  nm.focus();
+  e.stopPropagation(); closeMenu();
+  const nm = h('input', { value: i.name, maxLength: 120, className: 'grow', enterKeyHint: 'done' });
+  const q = h('input', { value: i.qty || '', placeholder: 'Qté', maxLength: 40, style: { width: '76px' }, enterKeyHint: 'done' });
+  const stop = () => { editing = null; renderEvent(); };
+  const el = h('form', { className: 'it editing', onsubmit: ev => {
+    ev.preventDefault(); const v = nm.value.trim(); if (!v) return;
+    editing = null; patchItem(i.id, { name: v, qty: q.value.trim() || null });
+  } }, h('div', { className: 'row', style: { gridColumn: '1 / -1' } }, nm, q,
+      h('button', { className: 'btn', style: { padding: '10px 14px' }, 'aria-label': 'Enregistrer' }, '✓'),
+      h('button', { type: 'button', className: 'x', 'aria-label': 'Annuler', onclick: stop }, '×')));
+  editing = { id: i.id, el };
+  renderEvent();
+  nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length);
+  setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
 }
 
 // ───────── partage ─────────

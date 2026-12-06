@@ -56,6 +56,7 @@ input[type=color]{padding:2px;width:44px;height:44px}
 .add-ta{resize:none;line-height:1.4;font:16px/1.4 Inter,sans-serif;min-height:44px}
 .it{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 2px;margin-bottom:6px}
 .grip{touch-action:none;cursor:grab;color:var(--mute);font-size:20px;width:28px;min-height:44px;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.it.editing{display:block;padding:8px;border-color:var(--brand)}
 .it.dragging{opacity:.35}
 .drag-ghost{position:fixed;z-index:70;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.2);transform:rotate(-1.5deg);margin:0}
 .it.done .nm{text-decoration:line-through;color:var(--mute)}
@@ -81,7 +82,7 @@ input[type=color]{padding:2px;width:44px;height:44px}
 <header class="top"><a class="logo" href="#/">tipar</a><span class="title" id="hTitle"></span><button class="btn ghost" id="shareBtn" hidden>Partager</button></header>
 <main class="wrap" id="app"><p class="note" style="margin-top:24px">Chargement…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
