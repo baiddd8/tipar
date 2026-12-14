@@ -109,7 +109,7 @@ function showHome() {
   addGroupRow(); addGroupRow(); addGroupRow();
 
   const title = h('input', { placeholder: 'Ex. Noël 2026', required: true, maxLength: 120, className: 'grow' });
-  const pwOn = h('input', { type: 'checkbox', id: 'pwOn' });
+  const pwOn = h('input', { type: 'checkbox', id: 'pwOn', checked: true });
   const msg = h('p', { className: 'err', hidden: true });
   const submit = h('button', { className: 'btn', type: 'submit' }, "Créer l'événement");
 
