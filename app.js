@@ -101,7 +101,7 @@ function showHome() {
     const i = groupsBox.children.length;
     const row = h('div', { className: 'grow-row' },
       emojiField(g.emoji || EMOJIS[i % EMOJIS.length]),
-      h('input', { placeholder: 'Nom du groupe (ex. Les cousins)', value: g.name || '', maxLength: 60 }),
+      h('input', { placeholder: 'Nom du groupe', value: g.name || '', maxLength: 60 }),
       h('input', { type: 'color', value: g.color || PALETTE[i % PALETTE.length], 'aria-label': 'Couleur' }),
       h('button', { type: 'button', className: 'x', 'aria-label': 'Retirer', onclick: () => row.remove() }, '×'));
     groupsBox.append(row);
@@ -131,16 +131,16 @@ function showHome() {
     h('label', { className: 'stack', style: { gap: '6px' } }, h('h2', {}, 'Événement'), title),
     h('div', { className: 'stack', style: { gap: '8px' } }, h('h2', {}, 'Groupes'), groupsBox,
       h('button', { type: 'button', className: 'btn ghost', style: { justifySelf: 'start' }, onclick: () => addGroupRow() }, '+ Ajouter un groupe')),
-    h('label', { className: 'row' }, pwOn, 'Protéger avec un mot de passe (généré automatiquement)'),
+    h('label', { className: 'check' }, pwOn, h('span', {}, 'Protéger avec un mot de passe (généré automatiquement)')),
     msg, h('div', {}, submit));
 
   const recent = store.get('recent', []);
-  app.replaceChildren(
+  app.replaceChildren(...[
     h('h1', {}, 'Qui prend quoi ?'),
     h('p', { className: 'lead' }, "Créez un événement, partagez le lien, et chacun glisse dans son groupe ce qu'il apporte. Pas besoin de compte."),
     form,
     recent.length ? h('section', { className: 'recent', style: { marginTop: '28px' } }, h('h2', {}, 'Mes événements'),
-      recent.map(r => h('a', { href: '#/e/' + r.slug }, r.title))) : null);
+      recent.map(r => h('a', { href: '#/e/' + r.slug }, r.title))) : null].filter(Boolean));
 }
 function remember(slug, title) {
   const r = store.get('recent', []).filter(x => x.slug !== slug);
