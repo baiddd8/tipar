@@ -7,6 +7,8 @@ const hTitle = document.getElementById('hTitle');
 const shareBtn = document.getElementById('shareBtn');
 
 // ───────── utilitaires ─────────
+// Statistiques (Google Analytics, seulement si le visiteur a accepté le bandeau) : aucun titre, lien ni contenu envoyé.
+const track = (name, params = {}) => { try { window.gtag && window.gtag('event', name, { app: 'tipar', ...params }); } catch {} };
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -122,7 +124,7 @@ function showHome() {
     submit.disabled = false;
     if (error) { msg.textContent = errText(error); msg.hidden = false; return; }
     if (password) store.set('pw:' + slug, password);
-    remember(slug, title.value.trim());
+    remember(slug, title.value.trim()); track('event_create');
     store.set('justCreated', { slug, password });
     location.hash = '#/e/' + slug;
   } },
@@ -157,7 +159,7 @@ async function showEvent(slug) {
   }
   if (joined.error) throw joined.error;
   const ev = joined.data[0];
-  remember(slug, ev.title);
+  remember(slug, ev.title); track('event_open');
   const [g, it] = await Promise.all([
     sb.from('groups').select('*').eq('event_id', ev.id).order('position'),
     sb.from('items').select('*').eq('event_id', ev.id).order('created_at'),
@@ -528,11 +530,11 @@ function openShare() {
       h('strong', {}, 'Mot de passe seul'), h('div', { className: 'code' }, pw)] : null,
     h('div', { className: 'row' },
       h('button', { className: 'btn', onclick: async () => {
-        if (navigator.share) { try { await navigator.share({ title: S.ev.title, text }); return; } catch {} }
-        try { await navigator.clipboard.writeText(text); copied.textContent = 'Copié !'; } catch { copied.textContent = 'Copiez le texte ci-dessus.'; }
+        if (navigator.share) { try { await navigator.share({ title: S.ev.title, text }); track('share', { method: 'partage' }); return; } catch {} }
+        try { await navigator.clipboard.writeText(text); copied.textContent = 'Copié !'; track('share', { method: 'copie' }); } catch { copied.textContent = 'Copiez le texte ci-dessus.'; }
       } }, navigator.share ? 'Partager…' : 'Copier'), copied)));
 }
-shareBtn.addEventListener('click', e => { e.stopPropagation(); menu ? closeMenu() : openShare(); });
+shareBtn.addEventListener('click', e => { e.stopPropagation(); if (!menu) track('share_open'); menu ? closeMenu() : openShare(); });
 
 route();
 })();
