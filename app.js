@@ -139,8 +139,23 @@ function showHome() {
     h('h1', {}, 'Qui prend quoi ?'),
     h('p', { className: 'lead' }, "Créez un événement, partagez le lien, et chacun glisse dans son groupe ce qu'il apporte. Pas besoin de compte."),
     form,
+    openLinkForm(),
     recent.length ? h('section', { className: 'recent', style: { marginTop: '28px' } }, h('h2', {}, 'Mes événements'),
       recent.map(r => h('a', { href: '#/e/' + r.slug }, r.title))) : null].filter(Boolean));
+}
+// Coller un lien reçu (WhatsApp…) pour ouvrir la liste : utile dans l'app installée, qui ne reçoit pas les liens.
+function openLinkForm() {
+  const inp = h('input', { placeholder: 'Collez le lien reçu', className: 'grow', autocomplete: 'off', inputMode: 'url' });
+  const msg = h('p', { className: 'err', hidden: true });
+  const go = () => {
+    const m = inp.value.match(/#\/e\/[A-Za-z0-9_-]{10,}(?:\/k\/[A-Za-z0-9-]+)?/);
+    if (!m) { msg.textContent = "Ce lien ne ressemble pas à un lien Tipar."; msg.hidden = false; return; }
+    msg.hidden = true; location.hash = m[0];
+  };
+  inp.addEventListener('paste', () => setTimeout(() => { if (/#\/e\//.test(inp.value)) go(); }, 0));
+  return h('form', { className: 'panel stack', style: { marginTop: '16px' }, onsubmit: e => { e.preventDefault(); go(); } },
+    h('h2', {}, 'Ouvrir une liste partagée'),
+    h('div', { className: 'row' }, inp, h('button', { className: 'btn' }, 'Ouvrir')), msg);
 }
 function remember(slug, title) {
   const r = store.get('recent', []).filter(x => x.slug !== slug);
