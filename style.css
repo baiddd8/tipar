@@ -2,7 +2,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px,env(safe-area-inset-left,0px)) 48px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px,env(safe-area-inset-left,0px)) calc(120px + env(safe-area-inset-bottom,0px))}
 header.top{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 16px) max(4vw,16px) 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:10}
 .logo{font:700 22px Outfit,sans-serif;letter-spacing:-.02em;color:var(--brand);text-decoration:none}
 header .title{font:600 18px Outfit,sans-serif;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -26,8 +26,13 @@ input[type=color]{padding:2px;width:44px;height:44px}
 .emoji-pop .egrid button{font-size:22px;padding:4px 0;justify-content:center;min-height:38px}
 .x{background:none;border:0;color:var(--mute);font-size:22px;cursor:pointer;min-width:36px;min-height:44px}
 .x:hover{color:var(--brand)}
-.legend{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
-.chip{color:var(--ink);font-family:Inter,sans-serif;display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.chip{color:var(--ink);font:500 14px Inter,sans-serif;display:inline-flex;align-items:center;gap:8px;padding:6px 14px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.chip.g{padding-left:8px;border-color:color-mix(in srgb,var(--c) 45%,var(--line))}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] .c{color:inherit;opacity:.75}
+.chip.add{border-style:dashed;color:var(--brand2)}
+.chip .c.hot{background:var(--brand);color:#fff;border-radius:999px;padding:0 7px;font-weight:600}
 .chip .e{font-size:20px}
 .chip .n{font-weight:600}
 .chip .c{color:var(--mute)}
@@ -80,3 +85,53 @@ input[type=color]{padding:2px;width:44px;height:44px}
 
 .check{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .check input{width:22px;height:22px;flex:0 0 22px;margin:2px 0 0;accent-color:var(--brand)}
+
+/* Avancement global */
+.progress{margin:18px 0 0;padding:14px 16px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
+.progress .ptext{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;margin-bottom:8px;font-size:15px}
+.pbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex}
+.pbar .pdone{background:var(--brand)}
+.pbar .ptaken{background:color-mix(in srgb,var(--brand) 35%,var(--line))}
+.progress.complete{background:color-mix(in srgb,var(--brand) 12%,var(--bg));border-color:color-mix(in srgb,var(--brand) 40%,var(--line))}
+.progress.complete .ptext{font:600 18px Outfit,sans-serif;margin:0 0 8px}
+/* Colonnes */
+.col h3 .cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col h3 .cnt{margin-left:auto;font-family:Inter,sans-serif}
+.col h3 .edit{font-size:17px;min-width:40px;min-height:40px;margin:-8px -6px -8px 0}
+.col.pool{border-top-color:var(--brand)}
+.donefold{margin-top:8px}
+.donefold summary{cursor:pointer;color:var(--mute);font:500 14px Inter,sans-serif;padding:8px 2px;min-height:40px;list-style:none}
+.donefold summary::-webkit-details-marker{display:none}
+.donefold[open] summary{margin-bottom:4px}
+/* Articles : la couleur du groupe en liseré, « Prendre » ressort sur les articles libres */
+.it.owned{border-left:4px solid var(--c)}
+.who.take{font:600 14px Inter,sans-serif;color:var(--brand2);border:1.5px solid var(--brand);background:transparent;padding:0 12px;min-height:40px}
+.who.take:active{background:color-mix(in srgb,var(--brand) 15%,transparent)}
+/* Barre d'ajout en bas */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px max(4vw,16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}
+.dock-row{display:grid;grid-template-columns:minmax(0,1fr) 72px 52px;gap:8px;align-items:end;max-width:900px;margin:0 auto}
+.dock .btn{font-size:22px;padding:0;min-height:48px;border-radius:12px}
+.dock textarea,.dock .qty-in{min-height:48px;border-radius:12px}
+.dock-hint{max-width:900px;margin:0 auto 6px;font-size:13px;color:var(--mute)}
+/* Message bas d'écran */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:80;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
+.toast button{background:none;border:0;color:var(--brand2);font:600 14px Inter,sans-serif;cursor:pointer;min-height:36px;padding:0 4px}
+:root .toast button{color:#ff8fbd}
+/* Fête */
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden}
+.confetti span{position:absolute;top:-40px;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+/* Accueil */
+h2.sec{margin:24px 0 10px}
+.lab{font:600 16px Outfit,sans-serif}
+.recent{margin:8px 0 8px}
+.recent h2{margin-bottom:10px}
+.recent-list{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.recent-item{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-bottom:1px solid var(--line)}
+.recent-item:last-child{border-bottom:0}
+.recent-item a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 4px 14px 16px;min-height:52px;color:var(--ink);text-decoration:none;font-weight:600;border:0}
+.recent-item .chev{color:var(--mute);font-size:22px}
+.fold{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+.fold summary{cursor:pointer;font:600 15px Inter,sans-serif;color:var(--brand2);min-height:44px;display:flex;align-items:center}
+.fold[open]{padding-bottom:16px}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}

@@ -74,6 +74,16 @@ async function ensureSession() {
   if (error) throw error;
 }
 
+// Petit message en bas de l'écran, avec « Annuler » quand une action peut se rattraper.
+let toastEl = null, toastTimer = 0;
+function toast(text, undo) {
+  clearTimeout(toastTimer); toastEl?.remove();
+  toastEl = h('div', { className: 'toast', role: 'status' }, h('span', {}, text),
+    undo ? h('button', { onclick: () => { clearTimeout(toastTimer); toastEl.remove(); toastEl = null; undo(); } }, 'Annuler') : null);
+  document.body.append(toastEl);
+  toastTimer = setTimeout(() => { toastEl?.remove(); toastEl = null; }, undo ? 5000 : 2200);
+}
+
 // ───────── routage ─────────
 let channel = null;
 async function route() {
@@ -106,12 +116,12 @@ function showHome() {
       h('button', { type: 'button', className: 'x', 'aria-label': 'Retirer', onclick: () => row.remove() }, '×'));
     groupsBox.append(row);
   };
-  addGroupRow(); addGroupRow(); addGroupRow();
+  addGroupRow(); addGroupRow(); // 2 lignes : on en ajoute au besoin (moins de choix d'emblée)
 
   const title = h('input', { placeholder: 'Ex. Noël 2026', required: true, maxLength: 120, className: 'grow' });
   const pwOn = h('input', { type: 'checkbox', id: 'pwOn', checked: true });
   const msg = h('p', { className: 'err', hidden: true });
-  const submit = h('button', { className: 'btn', type: 'submit' }, "Créer l'événement");
+  const submit = h('button', { className: 'btn', type: 'submit' }, 'Créer la liste');
 
   const form = h('form', { className: 'panel stack', onsubmit: async e => {
     e.preventDefault(); msg.hidden = true; submit.disabled = true;
@@ -128,20 +138,28 @@ function showHome() {
     store.set('justCreated', { slug, password });
     location.hash = '#/e/' + slug;
   } },
-    h('label', { className: 'stack', style: { gap: '6px' } }, h('h2', {}, 'Événement'), title),
-    h('div', { className: 'stack', style: { gap: '8px' } }, h('h2', {}, 'Groupes'), groupsBox,
+    h('label', { className: 'stack', style: { gap: '6px' } }, h('span', { className: 'lab' }, 'Nom de la liste'), title),
+    h('div', { className: 'stack', style: { gap: '8px' } }, h('span', { className: 'lab' }, 'Groupes ', h('span', { className: 'note' }, '(modifiables ensuite)')), groupsBox,
       h('button', { type: 'button', className: 'btn ghost', style: { justifySelf: 'start' }, onclick: () => addGroupRow() }, '+ Ajouter un groupe')),
     h('label', { className: 'check' }, pwOn, h('span', {}, 'Protéger avec un mot de passe (généré automatiquement)')),
     msg, h('div', {}, submit));
 
   const recent = store.get('recent', []);
+  // Ce qu'on vient chercher le plus souvent en premier : ses listes en cours, puis créer, puis ouvrir un lien reçu.
+  const recentEl = recent.length ? h('section', { className: 'recent' }, h('h2', {}, 'Mes listes'),
+    h('div', { className: 'recent-list' }, recent.map(r => h('div', { className: 'recent-item' },
+      h('a', { href: '#/e/' + r.slug }, h('span', {}, r.title), h('span', { className: 'chev', 'aria-hidden': 'true' }, '›')),
+      h('button', { className: 'x', 'aria-label': 'Retirer de mes listes', title: 'Retirer de mes listes (la liste n\'est pas supprimée)', onclick: () => {
+        store.set('recent', store.get('recent', []).filter(x => x.slug !== r.slug)); showHome();
+        toast('« ' + r.title + ' » retiré de mes listes', () => { remember(r.slug, r.title); showHome(); });
+      } }, '×'))))) : null;
   app.replaceChildren(...[
     h('h1', {}, 'Qui prend quoi ?'),
-    h('p', { className: 'lead' }, "Créez un événement, partagez le lien, et chacun glisse dans son groupe ce qu'il apporte. Pas besoin de compte."),
+    h('p', { className: 'lead' }, "Une liste partagée par simple lien : chaque groupe prend ce qu'il apporte. Pas besoin de compte."),
+    recentEl,
+    h('h2', { className: 'sec' }, recent.length ? 'Nouvelle liste' : 'Créer une liste'),
     form,
-    openLinkForm(),
-    recent.length ? h('section', { className: 'recent', style: { marginTop: '28px' } }, h('h2', {}, 'Mes événements'),
-      recent.map(r => h('a', { href: '#/e/' + r.slug }, r.title))) : null].filter(Boolean));
+    openLinkForm()].filter(Boolean));
 }
 // Coller un lien reçu (WhatsApp…) pour ouvrir la liste : utile dans l'app installée, qui ne reçoit pas les liens.
 function openLinkForm() {
@@ -153,9 +171,9 @@ function openLinkForm() {
     msg.hidden = true; location.hash = m[0];
   };
   inp.addEventListener('paste', () => setTimeout(() => { if (/#\/e\//.test(inp.value)) go(); }, 0));
-  return h('form', { className: 'panel stack', style: { marginTop: '16px' }, onsubmit: e => { e.preventDefault(); go(); } },
-    h('h2', {}, 'Ouvrir une liste partagée'),
-    h('div', { className: 'row' }, inp, h('button', { className: 'btn' }, 'Ouvrir')), msg);
+  return h('details', { className: 'fold' }, h('summary', {}, "J'ai reçu un lien"),
+    h('form', { className: 'stack', style: { marginTop: '10px' }, onsubmit: e => { e.preventDefault(); go(); } },
+      h('div', { className: 'row' }, inp, h('button', { className: 'btn' }, 'Ouvrir')), msg));
 }
 function remember(slug, title) {
   const r = store.get('recent', []).filter(x => x.slug !== slug);
@@ -237,14 +255,25 @@ async function addItems(rows, parentId = null, groupId = null) {
   if (error) return alert(errText(error));
   for (const d of data) if (!S.items.some(x => x.id === d.id)) S.items.push(d);
   renderEvent();
+  if (!parentId) toast(data.length > 1 ? data.length + ' articles ajoutés' : '« ' + data[0].name + ' » ajouté');
   // sous-articles : une fois les parents créés (même ordre que l'insertion)
   for (let k = 0; k < rows.length; k++) if (rows[k].children && rows[k].children.length && data[k]) await addItems(rows[k].children, data[k].id, groupId);
 }
-async function deleteItem(id) {
-  S.items = S.items.filter(x => x.id !== id && x.parent_id !== id); renderEvent();
-  const { error } = await sb.from('items').delete().eq('id', id);
-  if (error) alert(errText(error));
+// Suppression rattrapable : l'article disparaît tout de suite, il n'est vraiment supprimé qu'après 5 s sans « Annuler ».
+const pendingDel = new Map();
+function deleteItem(id) {
+  const it = S.items.find(x => x.id === id); if (!it) return;
+  const removed = S.items.filter(x => x.id === id || x.parent_id === id);
+  S.items = S.items.filter(x => !removed.includes(x)); renderEvent();
+  const t = setTimeout(async () => {
+    pendingDel.delete(id);
+    const { error } = await sb.from('items').delete().eq('id', id);
+    if (error) { S.items.push(...removed); renderEvent(); toast(errText(error)); }
+  }, 5000);
+  pendingDel.set(id, t);
+  toast('« ' + it.name + ' » supprimé', () => { clearTimeout(pendingDel.get(id)); pendingDel.delete(id); S.items.push(...removed); renderEvent(); });
 }
+addEventListener('pagehide', () => { for (const [id, t] of pendingDel) { clearTimeout(t); sb.from('items').delete().eq('id', id); } });
 async function patchGroup(id, patch) {
   const g = S.groups.find(x => x.id === id); if (!g) return;
   Object.assign(g, patch); renderEvent();
@@ -302,49 +331,82 @@ function endDrag() {
   const gid = c.dataset.gid || null;
   if ((d.item.group_id || null) !== gid) patchItem(d.item.id, { group_id: gid });
 }
+let foldOpen = {}; // colonnes dont la partie « Faits » est dépliée (par appareil)
+let celebrated = false;
 function renderEvent() {
   if (!S) return;
   const gById = Object.fromEntries(S.groups.map(g => [g.id, g]));
-  const legend = h('div', { className: 'legend' },
-    S.groups.map(g => {
-      const mine = S.items.filter(i => i.group_id === g.id);
-      return h('button', { className: 'chip', style: { cursor: 'pointer' }, title: 'Modifier le groupe', onclick: e => openEditGroup(e, g) }, h('span', { className: 'e' }, g.emoji), h('span', { className: 'n' }, g.name),
-        h('span', { className: 'c' }, `${mine.filter(i => i.done).length}/${mine.length}`));
-    }),
-    h('button', { className: 'chip', style: { cursor: 'pointer' }, onclick: openAddGroup }, '+ Groupe'));
+  const byId = Object.fromEntries(S.items.map(i => [i.id, i]));
 
-  // Filtre d'affichage (par appareil) : quelles colonnes montrer
-  const fkey = 'show:' + S.slug; let shown = store.get(fkey, null); // null = tout
+  // Avancement global (on voit le but se rapprocher ; ce qui reste à faire saute aux yeux)
+  const total = S.items.length, taken = S.items.filter(i => i.group_id).length, done = S.items.filter(i => i.done).length;
+  const allDone = total > 0 && done === total;
+  const progress = total ? h('div', { className: 'progress' + (allDone ? ' complete' : '') },
+    h('div', { className: 'ptext' }, allDone ? h('strong', {}, 'Tout est prêt 🎉') : [
+      h('strong', {}, `${done}/${total} prêts`),
+      h('span', { className: 'note' }, total - taken ? ` · ${total - taken} encore à prendre` : ' · tout est pris')]),
+    h('div', { className: 'pbar', 'aria-hidden': 'true' },
+      h('i', { className: 'pdone', style: { width: done / total * 100 + '%' } }),
+      h('i', { className: 'ptaken', style: { width: Math.max(0, taken - S.items.filter(i => i.done && i.group_id).length) / total * 100 + '%' } }))) : null;
+  if (allDone && !celebrated) { celebrated = true; confetti(); } else if (!allDone) celebrated = false;
+
+  // Une seule rangée de pastilles : la légende sert aussi de filtre (moins de choix à l'écran)
+  const fkey = 'show:' + S.slug; const shown = store.get(fkey, null); // null = tout
   const ids = ['pool', ...S.groups.map(g => g.id)];
   const isOn = id => !shown || shown.includes(id);
   const toggle = id => {
-    let cur = shown ? [...shown] : []; // depuis « Tout », toucher un groupe = ne montrer que lui
+    let cur = shown ? [...shown] : [];
     cur = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
     store.set(fkey, cur.length && cur.length < ids.length ? cur : null); renderEvent();
   };
-  const filters = S.groups.length ? h('div', { className: 'filters' }, h('span', { className: 'note' }, 'Afficher :'),
-    h('button', { className: 'fchip', 'aria-pressed': String(!shown), onclick: () => { store.set(fkey, null); renderEvent(); } }, 'Tout'),
-    h('button', { className: 'fchip', 'aria-pressed': String(!!shown && shown.includes('pool')), onclick: () => toggle('pool') }, 'À prendre'),
-    S.groups.map(g => h('button', { className: 'fchip', 'aria-pressed': String(!!shown && shown.includes(g.id)), onclick: () => toggle(g.id) }, g.emoji + ' ' + g.name))) : null;
+  const pool = S.items.filter(i => !i.parent_id && !i.group_id).length;
+  const chips = h('div', { className: 'legend', role: 'toolbar', 'aria-label': 'Afficher' },
+    h('button', { className: 'chip', 'aria-pressed': String(!shown), onclick: () => { store.set(fkey, null); renderEvent(); } }, 'Tout'),
+    h('button', { className: 'chip', 'aria-pressed': String(!!shown && shown.includes('pool')), onclick: () => toggle('pool') },
+      h('span', { className: 'n' }, 'À prendre'), h('span', { className: 'c' + (pool ? ' hot' : '') }, String(pool))),
+    S.groups.map(g => {
+      const mine = S.items.filter(i => i.group_id === g.id);
+      const b = h('button', { className: 'chip g', 'aria-pressed': String(!!shown && shown.includes(g.id)), onclick: () => toggle(g.id) },
+        h('span', { className: 'e' }, g.emoji), h('span', { className: 'n' }, g.name), h('span', { className: 'c' }, `${mine.filter(i => i.done).length}/${mine.length}`));
+      b.style.setProperty('--c', g.color); return b;
+    }),
+    h('button', { className: 'chip add', onclick: openAddGroup }, '＋ Groupe'));
 
   const col = (g) => {
     const list = S.items.filter(i => !i.parent_id && (i.group_id || null) === (g ? g.id : null));
-    const byId = Object.fromEntries(S.items.map(i => [i.id, i]));
     const extra = g ? S.items.filter(i => i.parent_id && i.group_id === g.id && byId[i.parent_id] && byId[i.parent_id].group_id !== g.id) : [];
-    const done = list.filter(i => i.done).length;
-    const zone = h('section', { className: 'col', style: { '--c': g ? g.color : '' },
-      'data-gid': g ? g.id : '' },
-      h('h3', {}, g ? h('span', { className: 'e' }, g.emoji) : null, g ? g.name : 'À prendre',
-        h('span', { className: 'note', style: { marginLeft: 'auto', fontFamily: 'Inter' } }, g ? `${done}/${list.length}` : String(list.length))),
-      g ? h('div', { className: 'bar' }, h('i', { style: { width: (list.length ? done / list.length * 100 : 0) + '%' } })) : null,
-      g ? groupAddEl(g) : addForm(),
+    const todo = list.filter(i => !i.done), fin = list.filter(i => i.done);
+    const key = g ? g.id : 'pool';
+    const head = h('h3', {}, g ? h('span', { className: 'e' }, g.emoji) : null, h('span', { className: 'cn' }, g ? g.name : 'À prendre'),
+      h('span', { className: 'note cnt' }, g ? `${fin.length}/${list.length}` : String(list.length)),
+      g ? h('button', { className: 'x edit', 'aria-label': 'Modifier le groupe ' + g.name, title: 'Modifier le groupe', onclick: e => openEditGroup(e, g) }, '✎') : null);
+    const zone = h('section', { className: 'col' + (g ? '' : ' pool'), 'data-gid': g ? g.id : '' },
+      head,
+      g ? h('div', { className: 'bar' }, h('i', { style: { width: (list.length ? fin.length / list.length * 100 : 0) + '%' } })) : null,
+      g ? groupAddEl(g) : null,
       extra.length ? h('div', { className: 'subs', style: { margin: '0 0 8px' } }, extra.map(c => subCard(c, gById, byId[c.parent_id].name))) : null,
-      list.length ? list.map(i => itemCard(i, gById)) : extra.length ? null : h('p', { className: 'empty' }, g ? 'Glissez un article ici (poignée ⠿) ou touchez son ＋.' : (S.items.length ? 'Tout est pris 🎉' : 'Rien pour l\'instant : ajoutez le premier article.')));
+      todo.map(i => itemCard(i, gById)),
+      !list.length && !extra.length ? h('p', { className: 'empty' }, g ? 'Rien encore. Glissez un article ici ou touchez « Prendre ».' : (S.items.length ? 'Tout est pris 🎉' : 'Ajoutez le premier article en bas de l\'écran.')) : null,
+      fin.length ? h('details', { className: 'donefold', open: !!foldOpen[key], ontoggle: e => { foldOpen[key] = e.target.open; } },
+        h('summary', {}, `✓ Faits (${fin.length})`), fin.map(i => itemCard(i, gById))) : null);
     if (g) zone.style.setProperty('--c', g.color);
     return zone;
   };
-  app.replaceChildren(legend, filters || '', h('div', { className: 'board' },
-    isOn('pool') ? col(null) : null, S.groups.filter(g => isOn(g.id)).map(col)));
+  app.replaceChildren(...[progress, chips, h('div', { className: 'board' },
+    isOn('pool') ? col(null) : null, S.groups.filter(g => isOn(g.id)).map(col)), addDock()].filter(Boolean));
+}
+
+// Fin de la liste : un petit feu d'artifice (on retient surtout la fin d'une expérience)
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = h('div', { className: 'confetti', 'aria-hidden': 'true' });
+  const em = ['🎉', '✨', '💗', '⭐', '🎄'];
+  for (let k = 0; k < 28; k++) {
+    const sp = h('span', {}, em[k % em.length]);
+    sp.style.left = Math.random() * 100 + 'vw'; sp.style.animationDelay = Math.random() * .4 + 's'; sp.style.fontSize = 16 + Math.random() * 18 + 'px';
+    box.append(sp);
+  }
+  document.body.append(box); setTimeout(() => box.remove(), 2600);
 }
 
 // Découpe un texte collé en articles.
@@ -387,12 +449,13 @@ function openGroupAdd(g) {
   setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
 }
 let addFormEl = null; // gardé d'un rendu à l'autre pour ne pas perdre ce qu'on tape quand la liste bouge
-function addForm() {
+// Barre d'ajout fixée en bas de l'écran : là où le pouce arrive sans effort, comme une messagerie.
+function addDock() {
   if (addFormEl) return addFormEl;
-  const n = h('textarea', { placeholder: 'Ajouter un article…', rows: 1, className: 'grow add-ta' });
-  const q = h('input', { placeholder: 'Qté', maxLength: 40, style: { width: '72px' }, 'aria-label': 'Quantité' });
-  const grow = () => { n.style.height = 'auto'; n.style.height = Math.min(n.scrollHeight, 220) + 'px'; };
-  const hint = h('p', { className: 'note', style: { margin: '4px 2px 0', flexBasis: '100%' } }, 'Astuce : collez une liste (retours à la ligne, virgules ou points-virgules). « Vin chaud : vin rouge, cannelle » crée des sous-articles.');
+  const n = h('textarea', { placeholder: 'Ajouter un article…', rows: 1, className: 'add-ta', 'aria-label': 'Nouvel article' });
+  const q = h('input', { placeholder: 'Qté', maxLength: 40, className: 'qty-in', 'aria-label': 'Quantité' });
+  const grow = () => { n.style.height = 'auto'; n.style.height = Math.min(n.scrollHeight, 160) + 'px'; };
+  const hint = h('p', { className: 'dock-hint', hidden: true });
   const submit = () => {
     const rows = parseLines(n.value); if (!rows.length) return;
     const qv = q.value.trim(); if (qv && rows.length === 1) rows[0].qty = qv;
@@ -400,12 +463,14 @@ function addForm() {
   };
   const refresh = () => {
     const rows = parseLines(n.value); const k = rows.length; const sub = rows.reduce((a, r) => a + r.children.length, 0);
-    q.hidden = k > 1 || sub > 0; hint.textContent = k > 1 || sub ? k + ' article' + (k > 1 ? 's' : '') + (sub ? ' + ' + sub + ' sous-article' + (sub > 1 ? 's' : '') : '') + ' seront ajoutés.' : 'Astuce : collez une liste (retours à la ligne, virgules ou points-virgules). « Vin chaud : vin rouge, cannelle » crée des sous-articles.';
+    q.hidden = k > 1 || sub > 0;
+    hint.hidden = !(k > 1 || sub);
+    hint.textContent = k + ' article' + (k > 1 ? 's' : '') + (sub ? ' + ' + sub + ' sous-article' + (sub > 1 ? 's' : '') : '') + ' seront ajoutés · « Vin chaud : vin, cannelle » crée des sous-articles';
   };
   n.addEventListener('input', () => { grow(); refresh(); });
   n.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/\n/.test(n.value)) { e.preventDefault(); submit(); } });
-  addFormEl = h('form', { className: 'row', style: { marginBottom: '10px', alignItems: 'flex-start' }, onsubmit: e => { e.preventDefault(); submit(); } },
-    n, q, h('button', { className: 'btn', style: { padding: '10px 14px' } }, '+'), hint);
+  addFormEl = h('form', { className: 'dock', onsubmit: e => { e.preventDefault(); submit(); } },
+    hint, h('div', { className: 'dock-row' }, n, q, h('button', { className: 'btn', 'aria-label': 'Ajouter' }, '＋')));
   return addFormEl;
 }
 // Formulaire « sous-article » ouvert sous un article (gardé d'un rendu à l'autre)
@@ -430,7 +495,7 @@ function itemCard(i, gById) {
   return h('div', { className: 'family' }, card, h('div', { className: 'subs' + (kids.length || open ? '' : ' bare') },
     kids.length ? h('div', { className: 'note', style: { fontSize: '13px', margin: '0 0 4px 4px' } }, `${done}/${kids.length} prêt${kids.length > 1 ? 's' : ''}`) : null,
     kids.map(c => subCard(c, gById)),
-    open ? subAdd.el : h('button', { type: 'button', className: 'linkish', onclick: () => openSubAdd(i.id) }, '＋ sous-article')));
+    open ? subAdd.el : kids.length ? h('button', { type: 'button', className: 'linkish', onclick: () => openSubAdd(i.id) }, '＋ sous-article') : null));
 }
 function subCard(c, gById, parentName) {
   if (editing && editing.id === c.id) return editing.el;
@@ -442,19 +507,21 @@ function subCard(c, gById, parentName) {
     h('div', { className: 'nm', style: { cursor: 'pointer' }, onclick: e => openEditItem(e, c) },
       parentName ? h('span', { className: 'qty' }, parentName + ' › ') : null, c.name, c.qty ? h('span', { className: 'qty' }, ' · ' + c.qty) : null),
     who,
-    h('button', { className: 'x', 'aria-label': 'Supprimer', onclick: () => { if (confirm('Supprimer « ' + c.name + ' » ?')) deleteItem(c.id); } }, '×'));
+    h('button', { className: 'x', 'aria-label': 'Supprimer', onclick: () => deleteItem(c.id) }, '×'));
 }
 function baseCard(i, gById) {
   if (editing && editing.id === i.id) return editing.el;
   const g = gById[i.group_id];
-  const who = h('button', { className: 'who' + (g ? ' set' : ''), title: 'Qui prend ?', onclick: e => openPicker(e.currentTarget, i) }, g ? g.emoji : '＋');
+  const who = h('button', { className: 'who' + (g ? ' set' : ' take'), title: 'Qui prend ?', 'aria-label': g ? 'Pris par ' + g.name + ' — changer' : 'Prendre', onclick: e => openPicker(e.currentTarget, i) }, g ? g.emoji : 'Prendre');
   if (g) who.style.setProperty('--c', g.color);
-  return h('div', { className: 'it' + (i.done ? ' done' : '') },
+  const card = h('div', { className: 'it' + (i.done ? ' done' : '') + (g ? ' owned' : '') },
     h('span', { className: 'grip', 'aria-hidden': 'true', onpointerdown: e => startDrag(e, i) }, '⠿'),
     h('input', { type: 'checkbox', checked: i.done, 'aria-label': 'Fait', onchange: e => patchItem(i.id, { done: e.target.checked }) }),
     h('div', { className: 'nm', style: { cursor: 'pointer' }, title: 'Modifier', onclick: e => openEditItem(e, i) }, i.name, i.qty ? h('span', { className: 'qty' }, ' · ' + i.qty) : null),
     who,
-    h('button', { className: 'x', 'aria-label': 'Supprimer', onclick: () => { if (confirm('Supprimer « ' + i.name + ' » ?')) deleteItem(i.id); } }, '×'));
+    h('button', { className: 'x', 'aria-label': 'Supprimer', onclick: () => deleteItem(i.id) }, '×'));
+  if (g) card.style.setProperty('--c', g.color);
+  return card;
 }
 
 // ───────── menus ─────────
@@ -526,7 +593,8 @@ function openEditItem(e, i) {
     editing = null; patchItem(i.id, { name: v, qty: q.value.trim() || null });
   } }, h('div', { className: 'edit-row' }, nm, q,
       h('button', { className: 'btn', style: { padding: '10px 14px' }, 'aria-label': 'Enregistrer' }, '✓'),
-      h('button', { type: 'button', className: 'x', 'aria-label': 'Annuler', onclick: stop }, '×')));
+      h('button', { type: 'button', className: 'x', 'aria-label': 'Annuler', onclick: stop }, '×')),
+    i.parent_id ? null : h('button', { type: 'button', className: 'linkish', onclick: () => { editing = null; openSubAdd(i.id); } }, '＋ Ajouter des sous-articles (ex. ingrédients)'));
   editing = { id: i.id, el };
   renderEvent();
   nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length);
