@@ -5,6 +5,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.getElementById('app');
 const hTitle = document.getElementById('hTitle');
 const shareBtn = document.getElementById('shareBtn');
+const backBtn = document.getElementById('backBtn');
 
 // ───────── utilitaires ─────────
 // Statistiques (Google Analytics, seulement si le visiteur a accepté le bandeau) : aucun titre, lien ni contenu envoyé.
@@ -27,9 +28,7 @@ const store = {
 };
 const PALETTE = ['#e8508f', '#2f80ed', '#f2a33a', '#27ae60', '#9b51e0', '#eb5757', '#00a3a3'];
 const EMOJIS = ['💗', '🎅', '⭐', '🦌', '🎄', '❄️', '🍪', '🎁', '🐱', '🌸', '🍷', '🧀'];
-const EMOJI_LIST = ['💗','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🌸','🌻','🌈','⭐','🌟','✨','🔥','❄️','☃️','🎄','🎅','🤶','🦌','🎁','🔔',
-  '🍪','🍰','🧁','🍫','🍷','🥂','🍾','🧀','🥖','🍕','🍣','🥟','🐱','🐶','🐻','🐼','🦊','🐰','🐸','🐧','🦄','🐝','🐙','🦋',
-  '😀','😎','🤓','🥳','😈','👻','🤖','👑','⚽','🎸','🎮','🚲','🏊','🎨','🌍','🏠'];
+const EMOJI_LIST = ['💗','💙','💚','💛','🧡','💜','⭐','✨','🎄','🎅','🦌','❄️','🎁','🍪','🍷','🧀','🐱','🐶','🦊','🐻','🌸','🌈','😎','🥳']; // 24 : assez pour choisir, pas trop pour hésiter
 
 // Champ emoji : un bouton qui ouvre une grille ; « Autre » pour taper n'importe quel emoji au clavier.
 let epop = null;
@@ -62,7 +61,7 @@ const linkFor = slug => location.origin + location.pathname + '#/e/' + slug;
 function errText(e) {
   const m = (e && (e.message || e.error_description)) || String(e);
   if (m.includes('bad_password')) return 'Mot de passe incorrect.';
-  if (m.includes('not_found')) return 'Ce lien ne correspond à aucun événement.';
+  if (m.includes('not_found')) return 'Ce lien ne correspond à aucune liste.';
   if (m.toLowerCase().includes('anonymous')) return "Connexion anonyme désactivée dans Supabase (Authentication → Providers).";
   return 'Erreur : ' + m;
 }
@@ -89,7 +88,7 @@ let channel = null;
 async function route() {
   closeMenu();
   if (channel) { sb.removeChannel(channel); channel = null; }
-  shareBtn.hidden = true; hTitle.textContent = '';
+  shareBtn.hidden = true; hTitle.textContent = ''; backBtn.hidden = true;
   const m = location.hash.match(/^#\/e\/([A-Za-z0-9_-]{10,})(?:\/k\/([A-Za-z0-9-]+))?/);
   if (m && m[2]) { // lien complet : le mot de passe est dans le lien, on le garde et on le retire de la barre d'adresse
     store.set('pw:' + m[1], m[2]);
@@ -160,6 +159,7 @@ function showHome() {
     h('h2', { className: 'sec' }, recent.length ? 'Nouvelle liste' : 'Créer une liste'),
     form,
     openLinkForm()].filter(Boolean));
+  if (!recent.length && matchMedia('(pointer:fine)').matches) title.focus();
 }
 // Coller un lien reçu (WhatsApp…) pour ouvrir la liste : utile dans l'app installée, qui ne reçoit pas les liens.
 function openLinkForm() {
@@ -199,7 +199,7 @@ async function showEvent(slug) {
   ]);
   if (g.error) throw g.error; if (it.error) throw it.error;
   S = { ev, slug, groups: g.data, items: it.data }; addFormEl = null; subAdd = null; editing = null; groupAdd = null;
-  hTitle.textContent = ev.title; shareBtn.hidden = false;
+  hTitle.textContent = ev.title; shareBtn.hidden = false; backBtn.hidden = false;
   subscribe();
   renderEvent();
   const jc = store.get('justCreated', null);
@@ -210,7 +210,7 @@ function askPassword(slug) {
   const inp = h('input', { placeholder: 'Mot de passe', autocomplete: 'off', className: 'grow' });
   const msg = h('p', { className: 'err', hidden: true });
   app.replaceChildren(h('h1', {}, 'Mot de passe'),
-    h('p', { className: 'lead' }, 'Cet événement est protégé. Entrez le mot de passe partagé avec le lien.'),
+    h('p', { className: 'lead' }, 'Cette liste est protégée. Entrez le mot de passe reçu avec le lien.'),
     h('form', { className: 'panel stack', onsubmit: async e => {
       e.preventDefault();
       const { error } = await sb.rpc('join_event', { p_slug: slug, p_password: inp.value.trim() });
@@ -280,11 +280,19 @@ async function patchGroup(id, patch) {
   const { error } = await sb.from('groups').update(patch).eq('id', id);
   if (error) alert(errText(error));
 }
-async function deleteGroup(id) {
-  S.groups = S.groups.filter(x => x.id !== id);
-  S.items.forEach(i => { if (i.group_id === id) i.group_id = null; }); renderEvent();
-  const { error } = await sb.from('groups').delete().eq('id', id);
-  if (error) alert(errText(error));
+// Suppression de groupe rattrapable, comme pour les articles : pas de fenêtre de confirmation qui coupe l'élan.
+function deleteGroup(id) {
+  const g = S.groups.find(x => x.id === id); if (!g) return;
+  const owned = S.items.filter(i => i.group_id === id).map(i => i.id);
+  S.groups = S.groups.filter(x => x.id !== id); S.items.forEach(i => { if (i.group_id === id) i.group_id = null; }); renderEvent();
+  const t = setTimeout(async () => {
+    const { error } = await sb.from('groups').delete().eq('id', id);
+    if (error) toast(errText(error));
+  }, 5000);
+  toast('Groupe « ' + g.name + ' » supprimé', () => {
+    clearTimeout(t); S.groups.push(g); S.groups.sort((a, b) => a.position - b.position);
+    S.items.forEach(i => { if (owned.includes(i.id)) i.group_id = id; }); renderEvent();
+  });
 }
 async function addGroup(g) {
   const { data, error } = await sb.from('groups').insert({ ...g, event_id: S.ev.id, position: S.groups.length }).select().single();
@@ -386,7 +394,7 @@ function renderEvent() {
       g ? groupAddEl(g) : null,
       extra.length ? h('div', { className: 'subs', style: { margin: '0 0 8px' } }, extra.map(c => subCard(c, gById, byId[c.parent_id].name))) : null,
       todo.map(i => itemCard(i, gById)),
-      !list.length && !extra.length ? h('p', { className: 'empty' }, g ? 'Rien encore. Glissez un article ici ou touchez « Prendre ».' : (S.items.length ? 'Tout est pris 🎉' : 'Ajoutez le premier article en bas de l\'écran.')) : null,
+      !list.length && !extra.length ? h('p', { className: 'empty' }, g ? 'Rien encore. Glissez un article ici ou touchez « Prendre ».' : (S.items.length ? 'Tout est pris 🎉' : 'Ajoutez le premier article en bas de l\'écran. Astuce : « Vin chaud : vin, cannelle » crée un article avec ses ingrédients.')) : null,
       fin.length ? h('details', { className: 'donefold', open: !!foldOpen[key], ontoggle: e => { foldOpen[key] = e.target.open; } },
         h('summary', {}, `✓ Faits (${fin.length})`), fin.map(i => itemCard(i, gById))) : null);
     if (g) zone.style.setProperty('--c', g.color);
@@ -548,6 +556,7 @@ function openPicker(anchor, item) {
       h('button', { onclick: e => { closeMenu(); openAddGroup(e, anchor); } }, h('span', { style: { fontSize: '20px' } }, '＋'), 'Créer un groupe')));
   }
   placeMenu(anchor, h('div', { className: 'menu' },
+    h('p', { className: 'menu-title' }, 'Qui prend « ' + item.name + ' » ?'),
     S.groups.map(g => h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: g.id }); } },
       h('span', { style: { fontSize: '20px' } }, g.emoji), g.name, item.group_id === g.id ? ' ✓' : '')),
     item.group_id ? h('button', { onclick: () => { closeMenu(); patchItem(item.id, { group_id: null }); } }, h('span', { style: { fontSize: '20px' } }, '👤'), 'Personne') : null));
@@ -576,9 +585,8 @@ function openEditGroup(e, g) {
     ev.preventDefault(); if (!nm.value.trim()) return;
     patchGroup(g.id, { emoji: em.value.trim() || g.emoji, name: nm.value.trim(), color: co.value }); closeMenu();
   } }, h('div', { className: 'row' }, emF, nm, co), h('button', { className: 'btn' }, 'Enregistrer'),
-    h('button', { type: 'button', style: { color: 'var(--brand2)' }, onclick: () => {
-      if (confirm(`Supprimer « ${g.name} » ?` + (n ? ` Ses ${n} article(s) reviendront dans « À prendre ».` : ''))) { closeMenu(); deleteGroup(g.id); }
-    } }, 'Supprimer le groupe')));
+    h('button', { type: 'button', style: { color: 'var(--brand2)' }, onclick: () => { closeMenu(); deleteGroup(g.id); } },
+      'Supprimer le groupe' + (n ? ` (ses ${n} article${n > 1 ? 's' : ''} reviennent dans « À prendre »)` : ''))));
 }
 
 // Modification dans la carte elle-même : le clavier fait défiler jusqu'au champ, rien n'est caché.

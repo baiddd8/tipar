@@ -135,3 +135,7 @@ h2.sec{margin:24px 0 10px}
 .fold summary{cursor:pointer;font:600 15px Inter,sans-serif;color:var(--brand2);min-height:44px;display:flex;align-items:center}
 .fold[open]{padding-bottom:16px}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+.back{font:400 34px/1 Inter,sans-serif;color:var(--brand2);text-decoration:none;min-width:32px;min-height:44px;display:grid;place-items:center;margin:-6px -4px -6px -8px}
+.menu-title{margin:4px 10px 6px;font-size:13px;color:var(--mute);font-weight:500}
+header.top{box-shadow:0 1px 0 var(--line)}
+@media (max-width:700px){.back:not([hidden])+.logo{display:none}}
