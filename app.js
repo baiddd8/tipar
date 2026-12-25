@@ -88,7 +88,7 @@ let channel = null;
 async function route() {
   closeMenu();
   if (channel) { sb.removeChannel(channel); channel = null; }
-  shareBtn.hidden = true; hTitle.textContent = ''; backBtn.hidden = true;
+  shareBtn.hidden = true; hTitle.textContent = ''; if (backBtn) backBtn.hidden = true;
   const m = location.hash.match(/^#\/e\/([A-Za-z0-9_-]{10,})(?:\/k\/([A-Za-z0-9-]+))?/);
   if (m && m[2]) { // lien complet : le mot de passe est dans le lien, on le garde et on le retire de la barre d'adresse
     store.set('pw:' + m[1], m[2]);
@@ -199,7 +199,7 @@ async function showEvent(slug) {
   ]);
   if (g.error) throw g.error; if (it.error) throw it.error;
   S = { ev, slug, groups: g.data, items: it.data }; addFormEl = null; subAdd = null; editing = null; groupAdd = null;
-  hTitle.textContent = ev.title; shareBtn.hidden = false; backBtn.hidden = false;
+  hTitle.textContent = ev.title; shareBtn.hidden = false; if (backBtn) backBtn.hidden = false;
   subscribe();
   renderEvent();
   const jc = store.get('justCreated', null);
