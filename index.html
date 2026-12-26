@@ -5,8 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tipar</title>
-<meta name="description" content="Répartir les courses et les tâches d'un événement entre groupes, avec un simple lien.">
-<meta name="theme-color" content="#d63f7f">
+<meta name="description" content="Répartir les courses et les tâches d'une fête entre groupes, avec un simple lien.">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#e9503f">
 <link rel="icon" href="icons/icon-64.png" type="image/png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -15,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="Tipar">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Shantell+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <script>
   // GitHub Pages garde index.html en cache ~10 min : on charge styles et scripts avec un numéro toujours nouveau,
   // pour que chaque mise à jour arrive tout de suite.
@@ -24,8 +25,8 @@
 </script>
 </head>
 <body>
-<header class="top"><a class="back" id="backBtn" href="#/" aria-label="Mes listes" hidden>‹</a><a class="logo" href="#/">tipar</a><span class="title" id="hTitle"></span><button class="btn ghost" id="shareBtn" hidden>Partager</button></header>
-<main class="wrap" id="app"><p class="note" style="margin-top:24px">Chargement…</p></main>
+<header class="top"><a class="back" id="backBtn" href="#/" aria-label="Mes listes" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><a class="logo" href="#/">tipar</a><span class="title" id="hTitle"></span><button class="btn ghost" id="shareBtn" hidden>Partager</button></header>
+<main class="wrap" id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script>
   document.write('<script src="config.js?v=' + TIPAR_V + '"><\/script><script src="app.js?v=' + TIPAR_V + '"><\/script>');
